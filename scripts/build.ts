@@ -22,9 +22,10 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { ve
 
 /**
  * Size limits in bytes. They catch accidents such as the engine being pulled into a per-page script.
- * background.js holds the whole engine with its seven translated catalogues (729 KB with engine 0.1.11).
+ * background.js holds the whole engine with its seven translated catalogues (729 KB with engine 0.1.11, 822 KB with
+ * 0.1.18; about 265 KB compressed in the zip). Per-page scripts keep small limits.
  */
-const BUDGETS: Readonly<Record<string, number>> = { 'content-main.js': 12_000, 'content.js': 80_000, 'content-frame.js': 30_000, 'popup.js': 40_000, 'options.js': 40_000, 'download.js': 60_000, 'background.js': 800_000 };
+const BUDGETS: Readonly<Record<string, number>> = { 'content-main.js': 12_000, 'content.js': 80_000, 'content-frame.js': 30_000, 'popup.js': 40_000, 'options.js': 40_000, 'download.js': 60_000, 'background.js': 900_000 };
 
 const ENTRIES = {
   background: 'src/background/service-worker.ts',
