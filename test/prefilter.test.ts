@@ -113,7 +113,7 @@ test('secret pre-filter: recovery-phrase shape and very long text are passed on'
 test('auth pre-filter: every device-code and consent endpoint the engine knows is a candidate', () => {
   const sampleHost = (e: { host?: string; hostRe?: RegExp }): string => {
     if (e.host) return e.host;
-    const samples = ['device.sso.us-east-1.amazonaws.com', 'acme.awsapps.com', 'acme.okta.com', 'acme.oktapreview.com', 'acme.eu.auth0.com', 'acme.auth0.com'];
+    const samples = ['device.sso.us-east-1.amazonaws.com', 'acme.awsapps.com', 'acme.okta.com', 'acme.oktapreview.com', 'acme.eu.auth0.com', 'acme.auth0.com', 'acme.my.salesforce.com'];
     const hit = samples.find((s) => e.hostRe?.test(s));
     assert.ok(hit, `no sample host for ${String(e.hostRe)}`);
     return hit;
