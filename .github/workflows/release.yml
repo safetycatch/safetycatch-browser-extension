@@ -1,0 +1,90 @@
+# Makes a GitHub release with the two ready-made zip files when a version tag
+# ("v0.2.0") is pushed. The zips are built here, from the tagged source, after
+# the full check, so a download can be traced to a commit.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the release and attach the files
+    steps:
+      # The extension consumes the engine as "link:../safetycatch-engine", so both
+      # repositories are checked out side by side.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: safetycatch-browser-extension
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/safetycatch-engine
+          path: safetycatch-engine
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: safetycatch-browser-extension/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: The tag must match the version in package.json
+        working-directory: safetycatch-browser-extension
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$TAG" ]; then
+            echo "Tag $TAG does not match package.json version $version" >&2
+            exit 1
+          fi
+      - name: Build the engine
+        working-directory: safetycatch-engine
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+      - name: Check and build the extension
+        working-directory: safetycatch-browser-extension
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm audit --prod
+          pnpm run check
+      - name: Checksums and release notes
+        working-directory: safetycatch-browser-extension
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          sha256sum *.zip > SHA256SUMS.txt
+          engine="$(node -p "require('../../safetycatch-engine/package.json').version")"
+          engine_commit="$(git -C ../../safetycatch-engine rev-parse --short HEAD)"
+          {
+            echo "Test version. Not in the browser stores yet, so there are no automatic updates."
+            echo
+            echo "**Install:** download the zip for your browser (\`chrome\` is for Chrome and Edge), unzip it into a folder you will keep, then open \`chrome://extensions\` (or \`edge://extensions\`), switch on **Developer mode**, click **Load unpacked** and choose that folder. Firefox and details: [README, Install from the download](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/README.md#install-from-the-download)."
+            echo
+            echo "What changed: [CHANGELOG](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md)."
+            echo
+            echo "Built by GitHub Actions from commit ${GITHUB_SHA} with detection engine ${engine} (${engine_commit}). SHA-256:"
+            echo
+            echo '```'
+            cat SHA256SUMS.txt
+            echo '```'
+          } > RELEASE_NOTES.md
+      - name: Create the release
+        working-directory: safetycatch-browser-extension
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/*.zip dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "SafetyCatch browser extension ${TAG#v} (test version)" \
+            --notes-file dist/RELEASE_NOTES.md \
+            --verify-tag

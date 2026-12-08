@@ -4,7 +4,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
 ### Added
+
+- **Ready-made download.** Each version tag now makes a GitHub release with the two zip files (`…-chrome.zip` for Chrome and Edge, `…-firefox.zip`) and a `SHA256SUMS.txt`, built by the workflow `.github/workflows/release.yml` from the tagged source after the full check. Installing no longer needs Node.js or a build: download, unzip, **Load unpacked** (README, "Install from the download"). Still not in any store, so there are no automatic updates.
 
 - **Fake support alert warning** (seventh protection, on by default). On a page that claims the computer is infected or locked **and** gives a number to call (engine rule `page.combo.support-scam`, engine 0.1.7), a banner says the alert is fake. If the page has taken over the screen (full screen or pointer lock), the extension leaves full screen, releases the pointer, mutes `audio` and `video` elements and shows a full-page warning with "Leave this page" as the safe choice. Pages are sent for checking only when their text holds both a scare word and something like a phone number. Unit tests for the decision, the protocol, the pre-filter and the service-worker logic; the smoke test checks the banner in a real browser. **The full-screen part is not covered by the automated browser test**, because headless browsers refuse full screen: it is in docs/MANUAL_TEST.md. Not detected: keyboard lock (needs a page-world hook) and alarm sounds made without an audio element.
 

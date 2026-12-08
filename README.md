@@ -5,7 +5,7 @@ A browser extension (Chrome and Edge first, Firefox build included) that guards 
 Blocklists miss new scam sites because attackers change addresses every few hours. The step they need from you does not change. SafetyCatch watches for that step, on your device, and explains in plain language what happened, why it is risky and what to do next.
 
 - **Who it is for:** anyone who uses a browser, including people who are not technical.
-- **Status:** 0.1.0, not yet published to any store. Tested in real Chrome 157 and Edge 158 (39 automated checks each); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
+- **Status:** 0.2.0, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 157 and Edge 158 (39 automated checks each); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
 - Part of the SafetyCatch suite; detection comes from the shared [safetycatch-engine](../safetycatch-engine/).
 
 > "SafetyCatch" is a working name.
@@ -27,9 +27,27 @@ Blocklists miss new scam sites because attackers change addresses every few hour
 
 Every warning has a safe default, and every "go ahead anyway" needs deliberate friction: press and hold for a second and a half, or type a word. One reflexive click never dismisses a serious warning.
 
+## Install from the download
+
+No build tools are needed. The extension is not in the browser stores yet, so it is loaded from a folder on your computer.
+
+1. Open the [latest release](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest) and download `safetycatch-browser-extension-<version>-chrome.zip` (for Chrome and Edge) or `…-firefox.zip`.
+2. Unzip it into a folder you will keep, for example `Documents\SafetyCatch`. The browser reads the extension from that folder every time it starts: if you move or delete the folder, the extension is gone.
+3. Load it:
+   - **Chrome:** open `chrome://extensions`, switch on **Developer mode** (top right), click **Load unpacked** and choose the unzipped folder (the one that holds `manifest.json`).
+   - **Edge:** open `edge://extensions`, switch on **Developer mode** (left side), click **Load unpacked** and choose the same folder.
+   - **Firefox** (128 or newer): open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on...** and choose `manifest.json` in the unzipped folder. Then open `about:addons`, select SafetyCatch, open **Permissions** and allow "Access your data for all websites". Firefox removes a temporary add-on when it closes.
+4. Pin "SafetyCatch" from the puzzle-piece menu so the shield icon is visible.
+
+Good to know:
+
+- **No automatic updates.** To update, download the new zip, replace the files in your folder and press the reload arrow on the extension's card.
+- **Chrome and Edge may remind you** at start-up that an extension runs in developer mode. That is normal for an extension loaded from a folder.
+- **Check the download** if you like: the release has a `SHA256SUMS.txt`. On Windows run `certutil -hashfile <file> SHA256`; on macOS or Linux run `shasum -a 256 <file>`. The result must match the line for that file. The zip files are built by GitHub Actions from the tagged source ([release.yml](.github/workflows/release.yml)), not on someone's computer.
+
 ## Install (unpacked, for testing)
 
-You need [Node.js](https://nodejs.org/) 22.18 or newer to build. The engine sits next to this folder.
+To build it yourself, you need [Node.js](https://nodejs.org/) 22.18 or newer to build. The engine sits next to this folder.
 
 ```bash
 cd safetycatch-engine && pnpm install --frozen-lockfile && pnpm run build
@@ -153,7 +171,7 @@ Be clear about what this does **not** do.
 
 | Package | Version | License | Why |
 |---|---|---|---|
-| [safetycatch-engine](../safetycatch-engine/) | 0.1.0 (`file:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.0 (MIT) with Public Suffix List data (MPL-2.0) |
+| [safetycatch-engine](../safetycatch-engine/) | 0.1.19 (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.0 (MIT) with Public Suffix List data (MPL-2.0) |
 
 No other runtime dependency. Development only: `typescript` 7.0.2, `esbuild` 0.28.2, `@types/node` 24.19.4. The zip writer, icon generator, DevTools-protocol client, WebExtension type declarations and test shim are written in this repository to avoid further packages. `pnpm audit --prod`: 0 vulnerabilities (2026-11-26).
 

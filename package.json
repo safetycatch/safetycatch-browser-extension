@@ -1,6 +1,6 @@
 {
   "name": "safetycatch-browser-extension",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Browser extension (Chrome, Edge, Firefox) that guards the risky step an attack needs: pasting a hidden command, entering a device code, approving an OAuth app, signing in on a look-alike page, pasting secrets into an AI chat, or opening a risky download.",
   "license": "Apache-2.0",
   "author": "The SafetyCatch Authors",
