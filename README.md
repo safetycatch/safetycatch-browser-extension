@@ -5,7 +5,7 @@ A browser extension (Chrome and Edge first, Firefox build included) that guards 
 Blocklists miss new scam sites because attackers change addresses every few hours. The step they need from you does not change. SafetyCatch watches for that step, on your device, and explains in plain language what happened, why it is risky and what to do next.
 
 - **Who it is for:** anyone who uses a browser, including people who are not technical.
-- **Status:** 0.2.0, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 157 and Edge 158 (39 automated checks each); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
+- **Status:** 0.2.1, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 157 and Edge 158 (39 automated checks each); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
 - Part of the SafetyCatch suite; detection comes from the shared [safetycatch-engine](../safetycatch-engine/).
 
 > "SafetyCatch" is a working name.
@@ -44,6 +44,7 @@ Good to know:
 - **No automatic updates.** To update, download the new zip, replace the files in your folder and press the reload arrow on the extension's card.
 - **Chrome and Edge may remind you** at start-up that an extension runs in developer mode. That is normal for an extension loaded from a folder.
 - **Check the download** if you like: the release has a `SHA256SUMS.txt`. On Windows run `certutil -hashfile <file> SHA256`; on macOS or Linux run `shasum -a 256 <file>`. The result must match the line for that file. The zip files are built by GitHub Actions from the tagged source ([release.yml](.github/workflows/release.yml)), not on someone's computer.
+- **Check where it was built** (optional, needs the [GitHub CLI](https://cli.github.com/)): from version 0.2.1, `gh attestation verify <zip file> -R safetycatch/safetycatch-browser-extension` confirms the zip was built by this repository's release workflow from the tagged source.
 
 ## Install (unpacked, for testing)
 
@@ -171,7 +172,7 @@ Be clear about what this does **not** do.
 
 | Package | Version | License | Why |
 |---|---|---|---|
-| [safetycatch-engine](../safetycatch-engine/) | 0.1.19 (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.0 (MIT) with Public Suffix List data (MPL-2.0) |
+| [safetycatch-engine](../safetycatch-engine/) | 0.1.20 (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.0 (MIT) with Public Suffix List data (MPL-2.0) |
 
 No other runtime dependency. Development only: `typescript` 7.0.2, `esbuild` 0.28.2, `@types/node` 24.19.4. The zip writer, icon generator, DevTools-protocol client, WebExtension type declarations and test shim are written in this repository to avoid further packages. `pnpm audit --prod`: 0 vulnerabilities (2026-11-26).
 

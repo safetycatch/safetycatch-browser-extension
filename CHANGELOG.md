@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-09
+
+### Changed
+
+- Built with detection engine 0.1.20. Copied `git config --global init.templateDir` / `core.hooksPath` commands (Git hooks for every repository, used by the SANDWORM_MODE npm worm) are rated medium. The engine's new warning for a fake support number inside a real brand's page is not shown by the extension yet, because it checks page addresses only on sign-in pages (ROADMAP).
+- The background script size limit in `scripts/build.ts` is now 1 MB: with engine 0.1.20 and its seven translated catalogues the background script is 900 KB.
+
+### Added
+
+- **Signed build provenance** for the release download: `gh attestation verify <zip file> -R safetycatch/safetycatch-browser-extension` checks that the file was built by this repository's release workflow from the tagged commit.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
