@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-10
+
+### Changed
+
+- Built with detection engine 0.1.21. The paste guard now also stops commands that a page copies for you to run when they:
+  - download something and remove Windows' "downloaded from the internet" warning (`Unblock-File`), the first step of the fake-CAPTCHA campaign Microsoft described on 8 December 2026;
+  - add a browser extension from a folder or edit the browser's protected `Secure Preferences` file;
+  - start an AI coding agent without its safety prompts together with a download.
+- The background script is 884 KB, within the 1 MB budget.
+
 ## [0.2.1] - 2026-12-09
 
 ### Changed
