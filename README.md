@@ -140,7 +140,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Development
 
 ```bash
-pnpm run check      # typecheck + 237 unit tests + build of both browser targets
+pnpm run check      # typecheck + 251 unit tests + build of both browser targets
 pnpm run smoke      # real-browser test: loads dist/chrome into headless Chrome or Edge
 pnpm run serve      # serves the harmless test pages on http://localhost:8377/
 ```
