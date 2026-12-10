@@ -31,9 +31,26 @@ Earlier runs of the same test on a busier machine (README of 0.1.0) spread from 
 
 Chrome stops the worker after 30 seconds without events and runs `background.js` from the top on the next wake. Evaluating its top level (the bundled engine, the rule tables and the listener wiring) once in a fresh V8 context with a stub `chrome` object, eight times each: **about 26 to 32 ms before and after** (528 KB before, 529 KB after: the sub-frame relay added about 1 KB). The engine's own lazy rule compilation (engine 0.1.1) keeps this low; nothing in this clean-up changed it. The real-browser test reports a warm worker answering in about 4 ms.
 
+## Busy pages and the extension's own CPU (2026-12-11, version 0.5.1)
+
+Page-load figures cannot show the cost of a page that keeps changing, so `--perf` now also opens `perf.html?busy=1` for 20 seconds, three times, with and without the extension. That page mentions a code, a bank, card numbers and toll payments, which wakes the code-relay check, and it rewrites a paragraph twice a second. Besides Chrome's page totals, the run records a sampled CPU profile (100 µs) and adds up the samples whose top frame is extension code.
+
+| Busy page, 20 s, median of 3 | Result |
+|---|---|
+| Extension's own code (four runs on one day) | 25.4, 28.6, 22.0 and 24.7 ms of CPU, about 0.1 % of one core |
+| Where it goes | Mostly the one-time start of the content scripts in the page and its 3 frames (about 1 to 1.5 ms per frame for the clipboard hooks and each isolated script); reading the page text for the code-relay check, about 1.8 ms in total |
+| Chrome's page totals ("added" main-thread time) | Ranged from -18 to +121 ms between runs on the same build, so they are reported but not used to judge changes |
+
+Two clean-ups were tried and dropped, because they did not measure faster:
+
+- **Sharing one page-text reading between checks, and ignoring text-only changes.** Own CPU was 24.7 and 22.0 ms against 25.4 and 28.6 ms without it, which is inside the run-to-run spread. The existing per-check limits (at most 40 window scans, 5 code checks and 15 text reads per page) already cap repeat work, and the change would have made the page observer fire on every text edit.
+- **Loading only the user's language in the service worker.** The seven translations are 345 KB of the 1,025 KB service-worker script (34 %), but leaving them out did not change its cold start (41.6 to 52.9 ms with them, 45.8 to 75.7 ms without, in fresh processes). The size is in strings, which are cheap to evaluate.
+
+Dead code: `knip` and `tsc --noUnusedLocals --noUnusedParameters` report nothing in this repository (and in the other seven SafetyCatch repositories).
+
 ## Reproduce
 
 ```sh
 pnpm run build               # prints the size of every script
-pnpm run smoke -- --perf     # functional checks plus the page-load comparison
+pnpm run smoke -- --perf     # functional checks, the busy-page run with the extension's own CPU, and the page-load comparison
 ```

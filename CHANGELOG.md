@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `pnpm run smoke -- --perf` also measures a busy page (it changes twice a second and wakes the code-relay check) for 20 seconds, and reports the extension's own CPU from a sampled profile. That figure is steadier than Chrome's page totals, which varied by more than 100 ms between runs on this PC. On 0.5.1 the extension used 22 to 29 ms of CPU in 20 seconds, about 0.1 % of one core. Results and two dropped clean-ups (they did not measure faster): [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
 ## [0.5.1] - 2026-12-11
 
 The code-sharing scam warning catches more of the wording real scam pages use, and stays quiet on honest pages. Built with detection engine 0.1.26.

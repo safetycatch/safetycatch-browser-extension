@@ -7,3 +7,18 @@
     grid.appendChild(p);
   }
 })();
+
+// ?busy=1: a page that keeps changing (a live ticker, as on chat and news pages) and whose text mentions a code
+// and a bank, so every page-text check of the extension runs. Used by `npm run smoke -- --perf`.
+if (new URLSearchParams(location.search).get('busy') === '1') {
+  const help = document.createElement('p');
+  help.textContent = 'Bank help centre: never share the code your bank sends you. Card number changes and toll payments are explained below.';
+  document.body.prepend(help);
+  const ticker = document.createElement('p');
+  document.body.prepend(ticker);
+  let n = 0;
+  setInterval(() => {
+    n++;
+    ticker.textContent = 'Live update ' + n;
+  }, 500);
+}

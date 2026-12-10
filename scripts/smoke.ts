@@ -435,6 +435,55 @@ async function measure(l: Launched, port: number, runs: number): Promise<{ dcl: 
   return { dcl: median(dcl), load: median(load) };
 }
 
+interface BusyCost {
+  /** CPU time spent in the extension's own code (sampled profile), ms. */
+  own: number;
+  task: number;
+  layout: number;
+  layouts: number;
+  script: number;
+}
+
+/**
+ * Main-thread cost on a page that keeps changing (perf.html?busy=1) over `seconds`: time in tasks, in layout, in
+ * scripts, and the number of layouts (Performance.getMetrics; content scripts run on the same thread). Median of `runs`.
+ */
+interface CpuProfile {
+  nodes: Array<{ id: number; callFrame: { url: string } }>;
+  samples?: number[];
+  timeDeltas?: number[];
+}
+
+/** Milliseconds of samples whose top frame is extension code. */
+function ownTime(p: CpuProfile): number {
+  const mine = new Set(p.nodes.filter((n) => n.callFrame.url.startsWith('chrome-extension://')).map((n) => n.id));
+  const samples = p.samples ?? [];
+  const deltas = p.timeDeltas ?? [];
+  let us = 0;
+  for (let i = 1; i < samples.length; i++) if (mine.has(samples[i - 1] as number)) us += deltas[i] ?? 0;
+  return us / 1000;
+}
+
+async function measureBusy(l: Launched, port: number, runs: number, seconds: number): Promise<BusyCost> {
+  const all: BusyCost[] = [];
+  for (let i = 0; i < runs; i++) {
+    const tab = await Tab.open(l.cdp);
+    await tab.send('Performance.enable', { timeDomain: 'threadTicks' });
+    await tab.send('Profiler.enable');
+    await tab.send('Profiler.setSamplingInterval', { interval: 100 });
+    await tab.send('Profiler.start');
+    await tab.goto(`http://localhost:${port}/perf.html?busy=1&run=${i}`);
+    await sleep(seconds * 1000);
+    const { profile } = (await tab.send('Profiler.stop')) as { profile: CpuProfile };
+    const { metrics } = (await tab.send('Performance.getMetrics')) as { metrics: Array<{ name: string; value: number }> };
+    const m = (name: string): number => metrics.find((x) => x.name === name)?.value ?? 0;
+    all.push({ own: ownTime(profile), task: m('TaskDuration') * 1000, layout: m('LayoutDuration') * 1000, layouts: m('LayoutCount'), script: m('ScriptDuration') * 1000 });
+    await l.cdp.send('Target.closeTarget', { targetId: tab.targetId });
+  }
+  const med = (k: keyof BusyCost): number => median(all.map((x) => x[k]));
+  return { own: med('own'), task: med('task'), layout: med('layout'), layouts: med('layouts'), script: med('script') };
+}
+
 async function main(): Promise<void> {
   if (!existsSync(join(extensionDir, 'manifest.json'))) throw new Error('Run `npm run build` first');
   const found = browsers();
@@ -884,6 +933,23 @@ async function main(): Promise<void> {
     const withExt = await launch(browser, true);
     const b = await measure(withExt, port, runs);
     await stop(withExt);
+    const busyRuns = 3;
+    const busySeconds = 20;
+    const quiet = await launch(browser, false);
+    const bw = await measureBusy(quiet, port, busyRuns, busySeconds);
+    await stop(quiet);
+    const loud = await launch(browser, true);
+    const bx = await measureBusy(loud, port, busyRuns, busySeconds);
+    await stop(loud);
+    const row = (name: string, k: keyof BusyCost, unit: string): string => `        ${name.padEnd(17)} without ${bw[k].toFixed(1)} ${unit}   with ${bx[k].toFixed(1)} ${unit}   added ${(bx[k] - bw[k]).toFixed(1)} ${unit}`;
+    results.push(
+      `PERF  busy page (changes twice a second, mentions a code and a bank) for ${busySeconds} s, median of ${busyRuns}:`,
+      row('main-thread tasks', 'task', 'ms'),
+      row('layout', 'layout', 'ms'),
+      row('layouts', 'layouts', ''),
+      row('scripts', 'script', 'ms'),
+      `        extension's own code  ${bx.own.toFixed(1)} ms of CPU (sampled profile; steadier than the page totals above)`,
+    );
     results.push(
       `PERF  page with 1,500 paragraphs and 3 iframes, median of ${runs} loads:`,
       `        DOMContentLoaded  without ${a.dcl.toFixed(1)} ms   with ${b.dcl.toFixed(1)} ms   added ${(b.dcl - a.dcl).toFixed(1)} ms`,
