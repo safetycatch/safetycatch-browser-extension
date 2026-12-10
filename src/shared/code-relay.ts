@@ -18,8 +18,8 @@
 /** A word for "code" in the languages the engine's rules cover. */
 const CODE_WORD = /\b(?:code|codes|código|codigo|kode|codice|otp|passcode)\b|कोड|ओटीपी|کوڈ|رمز|الكود/;
 
-/** Something a relayed code is for: a chat app, a bank, or a support case. */
-const ANCHOR = /whatsapp|telegram|\bsignal\b|واتساب|تيليجرام|व्हाट्सएप|टेलीग्राम|واٹس ایپ|ٹیلیگرام|\bbank|\bbanco\b|\bbanque\b|\bbanca\b|बैंक|بینک|البنك|بنكك|مصرف|\b(?:case|ticket|dispute|claim|caso|chamado|protocolo|dossier|litige|kasus|tiket|fall|vorgang|pratica)\b|केस|کیس|القضية/;
+/** Something a relayed code is for: a chat app, a bank or a card, a toll or parcel payment, or a support case. */
+const ANCHOR = /whatsapp|telegram|\bsignal\b|واتساب|تيليجرام|व्हाट्सएप|टेलीग्राम|واٹس ایپ|ٹیلیگرام|\bbank|\bbanco\b|\bbanque\b|\bbanca\b|बैंक|بینک|البنك|بنكك|مصرف|\b(?:case|ticket|dispute|claim|caso|chamado|protocolo|dossier|litige|kasus|tiket|fall|vorgang|pratica)\b|केस|کیس|القضية|\b(?:tolls?|parcel|package|redelivery|customs|e-?zpass|card ?number|peaje|paquete|tarjeta|pedágio|portagem|encomenda|cartão|péage|colis|carte|paket|kartu|maut|karte|pacco|pedaggio|carta)\b/;
 
 /** True when lower-cased page text could hold a code-relay request. Only decides whether to ask the engine. */
 export function hasCodeRelayHint(lowerText: string): boolean {
@@ -57,7 +57,8 @@ export function isCodeField(f: FieldInfo): boolean {
   return f.inputMode.toLowerCase() === 'numeric' && f.maxLength >= 1 && f.maxLength <= 8 && /\b(?:digit|code|pin)\b/.test(words);
 }
 
-export type CodeRelayKind = 'link' | 'bank' | 'case';
+/** link: a code to type into a chat app; app: the code a chat app sent you; bank: the bank's or card code; case: a code "to close the case". */
+export type CodeRelayKind = 'link' | 'app' | 'bank' | 'case';
 
 export interface CodeRelayFinding {
   kind: CodeRelayKind;
@@ -68,11 +69,14 @@ export interface CodeRelayFinding {
 const COMBO_KINDS: ReadonlyArray<readonly [string, CodeRelayKind]> = [
   ['page.combo.code-relay-link', 'link'],
   ['page.combo.code-relay-phone', 'link'],
+  ['page.combo.code-relay-app', 'app'],
   ['page.combo.code-relay-bank', 'bank'],
+  ['page.combo.code-relay-card-otp', 'bank'],
   ['page.combo.code-relay-case', 'case'],
 ];
 const CLUE_KINDS: ReadonlyArray<readonly [string, CodeRelayKind]> = [
   ['page.code-relay.link-code', 'link'],
+  ['page.code-relay.app-code', 'app'],
   ['page.code-relay.bank-code', 'bank'],
   ['page.code-relay.case-code', 'case'],
 ];

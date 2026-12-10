@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-11
+
+The code-sharing scam warning catches more of the wording real scam pages use, and stays quiet on honest pages. Built with detection engine 0.1.26.
+
+### Changed
+
+- **Card form, then a code, on a toll, fine or parcel page.** The full-page warning "Do not type the code your bank sent" now also comes when the page never names the bank: "We have sent a verification code to your phone ending in …", "Your bank will send you a code to verify the card" (engine `page.combo.code-relay-card-otp`). On honest checkouts the bank's code box is inside the bank's or the payment provider's frame, which this check does not read; official toll and postal sites do not ask for a text-message code.
+- **Placeholders count as page text** for this check. Scam pages often label their boxes only with grey placeholder text ("Card number", "Enter code"); the check now reads the placeholders and spoken labels of up to 40 visible boxes along with the page text.
+- **New wording: "Do not type your WhatsApp or Telegram code here"**, for pages that ask for the code WhatsApp or Telegram sent you (fake vote and gift pages), with how to end unknown sessions. In all eight languages.
+- Toll, parcel and card words now also let a page's text through to the service worker (before: only a chat app, a bank or a case).
+- From the engine: more GhostPairing wording ("enter this in WhatsApp to confirm the login", "Connected devices"), codes "to cancel the transaction" or "to stop the withdrawal", and no false alarm for a shop whose sign-in code arrives "on WhatsApp". On 86,261 honest web pages from Common Crawl, the engine's code-relay rules warned on 1 page of the held-back half (the same as before) and none of the tuning half (4 before). Details in the engine's BENCHMARKS.md.
+- Two more smoke checks (51); all pass in Chrome 158 and Edge 158. Five more unit tests (285).
+
 ## [0.5.0] - 2026-12-11
 
 A warning for pages that ask for a security code meant for someone else.

@@ -963,12 +963,32 @@ function fieldInfo(node: unknown): FieldInfo | null {
   return { tag: 'input', type: node.type, autocomplete: attr('autocomplete'), name: attr('name'), id: attr('id'), placeholder: attr('placeholder'), label: clip(label, 200), inputMode: attr('inputmode'), maxLength: node.maxLength };
 }
 
+/**
+ * Placeholders and spoken labels of the boxes on the page ("Card number", "Enter code"). People see
+ * them, but they are not part of the page's text, and scam pages often label their boxes this way only.
+ */
+function fieldWords(): string {
+  const out: string[] = [];
+  try {
+    for (const node of doc.querySelectorAll<HTMLInputElement>('input:not([type="hidden" i]), textarea')) {
+      if (out.length >= 40) break;
+      if (node.offsetParent === null && node.getClientRects().length === 0) continue; // not shown
+      const words = [node.getAttribute('placeholder') ?? '', node.getAttribute('aria-label') ?? ''].map((x) => clip(x.trim(), 80)).filter((x, i, all) => x !== '' && all.indexOf(x) === i);
+      if (words.length > 0) out.push(words.join(' / '));
+    }
+  } catch {
+    // the page's own text is still checked
+  }
+  return out.join('\n');
+}
+
 /** Does the page ask for a code that would reach someone else? The engine decides; this only reads the page. */
 function checkCodeRelay(): void {
   codeTimer = undefined;
   if (!__TOP_FRAME__ || codeShown === 'page' || codeTries >= 5 || codeReads >= 15 || !stillAlive()) return;
   codeReads++;
-  const text = pageText(LIMITS.pageText);
+  const fields = fieldWords();
+  const text = clip(fields === '' ? pageText(LIMITS.pageText) : `${pageText(LIMITS.pageText - fields.length - 1)}\n${fields}`, LIMITS.pageText);
   if (text === codeText || !hasCodeRelayHint(text.toLowerCase())) return;
   codeText = text;
   codeTries++;

@@ -5,7 +5,7 @@ A browser extension (Chrome and Edge first, Firefox build included) that guards 
 Blocklists miss new scam sites because attackers change addresses every few hours. The step they need from you does not change. SafetyCatch watches for that step, on your device, and explains in plain language what happened, why it is risky and what to do next.
 
 - **Who it is for:** anyone who uses a browser, including people who are not technical.
-- **Status:** 0.5.0, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 158 (49 automated checks; earlier versions also in Edge 158); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
+- **Status:** 0.5.1, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 158 and Edge 158 (51 automated checks each); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
 - Part of the SafetyCatch suite; detection comes from the shared [safetycatch-engine](../safetycatch-engine/).
 
 > "SafetyCatch" is a working name.
@@ -25,7 +25,7 @@ Blocklists miss new scam sites because attackers change addresses every few hour
 | **Risky-download warning** | `Invoice.pdf.js`, `photo.jpg.scr`, a well-known program from the wrong site, an ad-click installer | A small window asking what to do | Pauses the download. Default: cancel. Continuing needs a press-and-hold |
 | **Fake support alert warning** | A page says "your computer is locked, call this number", often in full screen with an alarm sound | A banner; a full-page warning if the page took over the screen | Takes the page out of full screen, releases the mouse pointer, mutes its sound, and says plainly that the alert is only a web page. Needs engine 0.1.7 |
 | **Fake "click Allow" warning** | A page asks to send you notifications and says pressing Allow proves you are not a robot, opens the video or starts the download. Once allowed, it sends fake virus alerts and scam links to your desktop, even after the tab is closed | A banner: "Do not press Allow. Choose Block", and how to undo it if you already allowed | Nothing is blocked; the browser's own question stays as it is. Warns only when the page really asked for the permission (still undecided) **and** its text calls Allow proof of something, in English, Spanish, French, Portuguese, Indonesian or German. Cookie banners ("Allow all") are left alone. Text drawn inside an image or video is not seen |
-| **Code-sharing scam warning** | A page asks for a security code that will reach someone else: a fake "verify to view the photo" or vote page shows a code to type into WhatsApp or Telegram (it links the page owner's browser to your account, "GhostPairing"); a toll, parcel or shop page asks for "the code your bank sent" (it adds your card to the criminal's phone wallet); a fake support page wants a code "to close the case" (it signs them in) | A full-page warning when the page tells the whole story, otherwise a banner: what the code really does, what to do, and how to undo it (log out unknown linked devices, call the number on your card, change the password) | Reads the page text after loading, after changes and when you click into a one-time-code box; the engine (0.1.25) decides. Nothing is typed or blocked; staying needs a press-and-hold. Quiet on the companies' own sites (WhatsApp Web shows a linking code) and on ordinary "enter the code we sent" sign-in pages |
+| **Code-sharing scam warning** | A page asks for a security code that will reach someone else: a fake "verify to view the photo" or vote page shows a code to type into WhatsApp or Telegram (it links the page owner's browser to your account, "GhostPairing"); a toll, parcel or shop page asks for "the code your bank sent" (it adds your card to the criminal's phone wallet); a fake support page wants a code "to close the case" (it signs them in); a toll page asks for your card and then "the verification code we sent"; a fake vote page asks for the code Telegram sent you | A full-page warning when the page tells the whole story, otherwise a banner: what the code really does, what to do, and how to undo it (log out unknown linked devices, call the number on your card, change the password) | Reads the page text after loading, after changes and when you click into a one-time-code box; the engine (0.1.25) decides. Nothing is typed or blocked; staying needs a press-and-hold. Quiet on the companies' own sites (WhatsApp Web shows a linking code) and on ordinary "enter the code we sent" sign-in pages |
 
 **Check my other extensions** (settings page, on request): lists the other extensions in the browser and points out the ones worth a second look, such as one the browser switched off after an update asked for more permissions, one installed by another program, or one that can read every site and its sign-in cookies. It reads permissions only and cannot tell whether an extension is honest.
 
@@ -144,14 +144,14 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Development
 
 ```bash
-pnpm run check      # typecheck + 280 unit tests + build of both browser targets
+pnpm run check      # typecheck + 285 unit tests + build of both browser targets
 pnpm run smoke      # real-browser test: loads dist/chrome into headless Chrome or Edge
 pnpm run serve      # serves the harmless test pages on http://localhost:8377/
 ```
 
 - `pnpm run check` must pass before any change is merged.
 - Unit tests run on TypeScript directly with Node's test runner. They cover the decision logic, pre-filters, message protocol, allowlist and expiry, storage caps, navigation chain, download decisions, scope explanations, catalogs, the zip writer, the manifest, and the service-worker logic with the real engine. The page-world clipboard hooks are tested on a hundred-line fake window (`test/fake-window.ts`); no DOM library is used.
-- `pnpm run smoke` drives real, trusted mouse and keyboard events over the DevTools protocol and reads the warning UI through the protocol (page scripts cannot see it). It currently makes 49 checks (all passing in Chrome 158 on Windows 11 on 2026-12-11; earlier versions also in Edge 158): paste guard through four copy techniques and on a plain-http page, benign copies, look-alike sign-in, a fake sign-in window drawn in the page, a sign-in address pasted back ("ConsentFix"), pages that ask for a code meant for someone else, AI-chat redaction in three kinds of editor, risky download, device-code arrival, platform notice, popup, options and stored data.
+- `pnpm run smoke` drives real, trusted mouse and keyboard events over the DevTools protocol and reads the warning UI through the protocol (page scripts cannot see it). It currently makes 51 checks (all passing in Chrome 158 and Edge 158 on Windows 11 on 2026-12-11): paste guard through four copy techniques and on a plain-http page, benign copies, look-alike sign-in, a fake sign-in window drawn in the page, a sign-in address pasted back ("ConsentFix"), pages that ask for a code meant for someone else, AI-chat redaction in three kinds of editor, risky download, device-code arrival, platform notice, popup, options and stored data.
 
 Build output: `dist/chrome/`, `dist/firefox/`, `dist/safetycatch-browser-extension-<version>-<browser>.zip` (no source maps inside) and `dist/sourcemaps/` (readable source maps, kept out of the store packages).
 
@@ -177,7 +177,7 @@ Be clear about what this does **not** do.
 
 | Package | Version | License | Why |
 |---|---|---|---|
-| [safetycatch-engine](../safetycatch-engine/) | 0.1.25 (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.4 (MIT) with Public Suffix List data (MPL-2.0) |
+| [safetycatch-engine](../safetycatch-engine/) | 0.1.26 (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.4 (MIT) with Public Suffix List data (MPL-2.0) |
 
 No other runtime dependency. Development only: `typescript` 7.0.2, `esbuild` 0.28.2, `@types/node` 24.19.4. The zip writer, icon generator, DevTools-protocol client, WebExtension type declarations and test shim are written in this repository to avoid further packages. `pnpm audit --prod`: 0 vulnerabilities (2026-11-26).
 

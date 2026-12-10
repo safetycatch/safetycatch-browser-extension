@@ -139,9 +139,10 @@ The automated test cannot do this part: headless browsers refuse full screen.
 1. Run `pnpm run serve` and open `code-relay.html?kind=link` (a fake "verify to view the photo" page with a code to type into WhatsApp). Expected within two seconds: a full-page warning "Do not type this code into WhatsApp or Telegram", with "What to do" (including Linked devices) and the buttons **Leave this page** and **Hold to stay on this page**.
 2. Hold the second button. Expected: the warning closes. Reload: only a banner now (for this site in this tab).
 3. Open `code-relay.html?kind=bank`. Expected: nothing while only the card form shows. Press **Pay** and click into the code box. Expected: a full-page warning "Do not type the code your bank sent" that mentions Apple Pay and Google Wallet.
-4. Open `code-relay.html?kind=honest` and click into the code box. Expected: nothing.
-5. Switch "Code-sharing scam warning" off in the popup and open the first page again: no warning.
-6. Open `https://web.whatsapp.com/` and choose "Link with phone number". Expected: no warning on WhatsApp's own site.
+4. Open `code-relay.html?kind=card` (card boxes labelled only by placeholders). Expected: nothing until you press **Pay** and click into the code box; then "Do not type the code your bank sent". Open `code-relay.html?kind=telegram`. Expected: "Do not type your WhatsApp or Telegram code here".
+5. Open `code-relay.html?kind=honest` and click into the code box. Expected: nothing.
+6. Switch "Code-sharing scam warning" off in the popup and open the first page again: no warning.
+7. Open `https://web.whatsapp.com/` and choose "Link with phone number". Expected: no warning on WhatsApp's own site.
 
 ## Fake "click Allow" prompt
 

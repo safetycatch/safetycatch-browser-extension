@@ -816,6 +816,16 @@ async function main(): Promise<void> {
       await tab.ev('(document.getElementById("code").focus(), true)');
       const bank = await tab.waitUi((v) => v.modalText.includes('Do not type the code your bank sent'), 'the bank-code warning');
       check('code-sharing scam: a toll page is quiet until it asks for the code your bank sent, then warns', quiet && bank.modalText.includes('Apple Pay'), `quiet before: ${quiet}; ${bank.modalText.slice(0, 160)}`);
+      await tab.goto(`${site}/code-relay.html?kind=card`);
+      await sleep(2500);
+      const cardQuiet = (await tab.ui()).text.trim() === '';
+      await tab.click('#pay');
+      await tab.ev('(document.getElementById("code").focus(), true)');
+      const card = await tab.waitUi((v) => v.modalText.includes('Do not type the code your bank sent'), 'the card-then-code warning');
+      check('code-sharing scam: a toll page whose card boxes show only placeholders warns once it asks for a code', cardQuiet && card.modalText.includes('Apple Pay'), `quiet before: ${cardQuiet}; ${card.modalText.slice(0, 160)}`);
+      await tab.goto(`${site}/code-relay.html?kind=telegram`);
+      const tg = await tab.waitUi((v) => v.modalText.includes('Do not type your WhatsApp or Telegram code here'), 'the Telegram-code warning');
+      check('code-sharing scam: a fake vote page that wants the Telegram login code gets the full-page warning', tg.modalText.includes('Devices'), tg.modalText.slice(0, 160));
       await tab.goto(`${site}/code-relay.html?kind=honest`);
       await tab.ev('(document.getElementById("code").focus(), true)');
       await sleep(3500);

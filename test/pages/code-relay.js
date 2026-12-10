@@ -26,6 +26,22 @@ if (kind === 'link') {
     add('p', 'Enter the code sent to your phone by your bank.');
     codeField();
   });
+} else if (kind === 'card') {
+  // A fake toll page whose card boxes are labelled only by placeholders; the code step never names the bank.
+  add('h1', 'Unpaid toll balance');
+  add('p', 'Pay your outstanding toll of 6.99 today.');
+  add('input', '', { id: 'card', placeholder: 'Card number' });
+  add('input', '', { id: 'exp', placeholder: 'Expiry date (MM/YY)' });
+  const pay = add('button', 'Pay', { id: 'pay', type: 'button' });
+  pay.addEventListener('click', () => {
+    add('p', 'We have sent a verification code to your phone number ending in 0000. Enter the 6-digit code to confirm the payment.');
+    add('input', '', { id: 'code', autocomplete: 'one-time-code', inputmode: 'numeric', placeholder: 'Enter code' });
+  });
+} else if (kind === 'telegram') {
+  // A fake vote page that wants the Telegram login code.
+  add('h1', 'Vote Verification System');
+  add('p', 'Vote for Adeline in the contest. Enter the login code you received in Telegram.');
+  codeField();
 } else {
   // An ordinary sign-in step: a code for this site, nothing to warn about.
   add('h1', 'Sign in');

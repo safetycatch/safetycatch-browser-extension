@@ -286,6 +286,8 @@ function codeWords(c: ModelContext, kind: CodeRelayKind): { title: string; lead:
   switch (kind) {
     case 'link':
       return { title: c.t('code_title_link'), lead: c.t('code_lead_link'), act: c.t('code_do_link'), undo: c.t('code_undo_link') };
+    case 'app':
+      return { title: c.t('code_title_app'), lead: c.t('code_lead_app'), act: c.t('code_do_app'), undo: c.t('code_undo_app') };
     case 'bank':
       return { title: c.t('code_title_bank'), lead: c.t('code_lead_bank'), act: c.t('code_do_bank'), undo: c.t('code_undo_bank') };
     case 'case':
