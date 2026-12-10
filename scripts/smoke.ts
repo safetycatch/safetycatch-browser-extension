@@ -899,6 +899,27 @@ async function main(): Promise<void> {
       check('code-sharing scam: an ordinary "enter the code we sent" sign-in page stays quiet', left === '', left.slice(0, 160));
     });
 
+    await group('family safety', async () => {
+      // Set "someone to ask" and "no continue anyway" through the real options page.
+      const setFamily = async (helper: string, strict: boolean): Promise<boolean> => {
+        await tab.goto(`chrome-extension://${l.extensionId}/options.html`);
+        await tab.ev(`new Promise((done) => { const wait = () => document.getElementById('family-save')?.textContent ? done(true) : setTimeout(wait, 50); wait(); })`);
+        await tab.ev(`(() => { document.getElementById('family-helper').value = ${JSON.stringify(helper)}; document.getElementById('family-strict').checked = ${strict}; document.getElementById('family-save').click(); return true; })()`);
+        for (let i = 0; i < 40; i++) {
+          await sleep(150);
+          const saved = await tab.ev<string>('chrome.storage.local.get("settings").then((s) => JSON.stringify([s.settings?.helper ?? "", s.settings?.strict ?? false]))');
+          if (saved === JSON.stringify([helper, strict])) return true;
+        }
+        return false;
+      };
+      const saved = await setFamily('Sam (07700 900123)', true);
+      await tab.goto(`${site}/code-relay.html?kind=link`);
+      const wall = await tab.waitUi((v) => v.modalText.includes('Do not type this code into WhatsApp'), 'the code-relay warning with family safety on');
+      await tab.shot('family-warning');
+      check('family safety: the options page saves a helper; the warning names them and offers no "continue anyway"', saved && wall.modalText.includes('Ask Sam (07700 900123) before you go on') && wall.modalText.includes('Family safety is on') && !wall.modalText.includes('Hold to stay') && wall.modalText.includes('Leave this page'), wall.modalText.slice(0, 300));
+      check('family safety: switched off again on the options page', await setFamily('', false));
+    });
+
     await group('platform lure', async () => {
       let ok = false;
       for (const host of PLATFORM_HOSTS) {

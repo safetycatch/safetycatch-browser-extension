@@ -115,6 +115,12 @@ function render(loaded: Loaded): void {
     const box = el('input');
     box.type = 'checkbox';
     box.checked = state.settings.modules[id];
+    // Fixed by browser policy: shown, not changeable.
+    if (state.locked.includes(`modules.${id}`)) {
+      box.disabled = true;
+      row.classList.add('locked');
+      row.title = t('opt_locked');
+    }
     box.addEventListener('change', () => {
       void send({ type: 'set-module', module: id, enabled: box.checked }).then(refresh);
     });
@@ -123,6 +129,17 @@ function render(loaded: Loaded): void {
     row.append(box, text);
     modules.append(row);
   }
+
+  const helper = $<HTMLInputElement>('family-helper');
+  const strict = $<HTMLInputElement>('family-strict');
+  if (document.activeElement !== helper) helper.value = state.settings.helper;
+  strict.checked = state.settings.strict;
+  const helperLocked = state.locked.includes('helper');
+  const strictLocked = state.locked.includes('strict');
+  helper.disabled = helperLocked;
+  strict.disabled = strictLocked;
+  $<HTMLButtonElement>('family-save').disabled = helperLocked && strictLocked;
+  $('family-locked').hidden = !helperLocked && !strictLocked;
 
   const ai = $<HTMLTextAreaElement>('ai-sites');
   if (document.activeElement !== ai) ai.value = state.settings.aiSites.join('\n');
@@ -167,6 +184,15 @@ function render(loaded: Loaded): void {
 
   if (wired) return;
   wired = true;
+
+  $('family-save').addEventListener('click', () => {
+    const helper = $<HTMLInputElement>('family-helper');
+    void send({ type: 'set-family', helper: helper.value, strict: $<HTMLInputElement>('family-strict').checked }).then(async (r) => {
+      helper.blur();
+      await refresh();
+      if (r) flash('family-status', t('opt_saved'));
+    });
+  });
 
   $('ai-save').addEventListener('click', () => {
     if (!current) return;

@@ -42,6 +42,8 @@ declare namespace chrome {
     }
     const local: StorageArea;
     const session: StorageArea | undefined;
+    /** Read-only settings from browser policy; missing in some browsers. */
+    const managed: StorageArea | undefined;
     const onChanged: Event<(changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void>;
   }
 

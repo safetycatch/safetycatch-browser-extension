@@ -214,5 +214,13 @@
   "codepaste_never": "Los sitios reales nunca piden copiar esta dirección y pegarla de vuelta. Este truco se llama \"ConsentFix\".",
   "codepaste_do": "Cierre esta página. Si ya la pegó, cierre todas las sesiones de esa cuenta y cambie su contraseña.",
   "codepaste_cancel": "No pegar",
-  "codepaste_anyway": "Mantenga pulsado para pegar igualmente"
+  "codepaste_anyway": "Mantenga pulsado para pegar igualmente",
+  "family_ask": "¿No estás seguro? Pregunta a {name} antes de seguir.",
+  "family_strict_note": "La protección familiar está activada, así que este aviso no tiene «continuar de todos modos». Si estás seguro de que la página es segura, pregunta a quien instaló SafetyCatch.",
+  "opt_family_title": "Protección familiar",
+  "opt_family_help": "Para un ordenador que configuras para otra persona. No se envía nada a nadie: el nombre solo aparece en los avisos de este ordenador.",
+  "opt_family_helper": "Alguien a quien preguntar, que aparece en cada aviso de página completa (un nombre y, si quieres, un teléfono)",
+  "opt_family_strict": "Sin «continuar de todos modos» en los avisos de página completa",
+  "opt_family_strict_desc": "Salir de la página o conservar la nota inofensiva del portapapeles sigue funcionando. Desactívalo aquí para deshacerlo.",
+  "opt_locked": "Configurado mediante una directiva del navegador. Solo se puede cambiar allí."
 }

@@ -214,5 +214,13 @@
   "codepaste_never": "Les vrais sites ne demandent jamais de copier cette adresse et de la recoller. Cette ruse s'appelle « ConsentFix ».",
   "codepaste_do": "Fermez cette page. Si vous l'avez déjà collée, déconnectez toutes les sessions de ce compte et changez son mot de passe.",
   "codepaste_cancel": "Ne pas coller",
-  "codepaste_anyway": "Maintenir pour coller quand même"
+  "codepaste_anyway": "Maintenir pour coller quand même",
+  "family_ask": "Un doute ? Demandez à {name} avant de continuer.",
+  "family_strict_note": "La protection familiale est activée : cet avertissement n’a donc pas de « continuer quand même ». Si vous êtes sûr que la page est fiable, demandez à la personne qui a installé SafetyCatch.",
+  "opt_family_title": "Protection familiale",
+  "opt_family_help": "Pour un ordinateur que vous configurez pour quelqu’un d’autre. Rien n’est envoyé à personne : le nom apparaît seulement dans les avertissements de cet ordinateur.",
+  "opt_family_helper": "Une personne à qui demander, affichée sur chaque avertissement plein écran (un nom, et un numéro de téléphone si vous voulez)",
+  "opt_family_strict": "Pas de « continuer quand même » sur les avertissements plein écran",
+  "opt_family_strict_desc": "Quitter la page ou garder la note inoffensive du presse-papiers fonctionne toujours. Désactivez cette option ici pour annuler.",
+  "opt_locked": "Défini par une stratégie du navigateur. Il ne peut être modifié que là."
 }

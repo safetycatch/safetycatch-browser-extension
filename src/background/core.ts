@@ -28,7 +28,7 @@ import { fakeWindowHost } from '../shared/drawn-window.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
 import { isLoopbackHost, isSignInCodeLink } from '../shared/signin-code.ts';
 import type { AckScope, AskPush, AuthReply, ClipboardReply, CodeRelayReply, ContentRequest, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply, WindowReply, CodePasteReply } from '../shared/protocol.ts';
-import { importSettings, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
+import { applyManaged, importSettings, keepLocked, parseManaged, sanitizeHelper, sanitizeSettings, SETTINGS_KEY, type ManagedPolicy, type Settings } from '../shared/settings.ts';
 import { hostOf, isHttpUrl, originPath } from '../shared/sites.ts';
 import * as models from './models.ts';
 
@@ -56,6 +56,8 @@ export interface CoreDeps {
   engine: Engine;
   /** Persistent storage (settings, recent warnings). */
   local: KeyValue;
+  /** Settings fixed by browser policy (`chrome.storage.managed`); absent where the browser has none. */
+  managed?: () => Promise<unknown>;
   /** Memory-only storage that survives service-worker sleep but not a browser restart. */
   session: KeyValue;
   now(): number;
@@ -95,6 +97,8 @@ export interface StateReply {
   version: string;
   engineVersion: string;
   settings: Settings;
+  /** Settings fixed by browser policy, which the options page shows but cannot change (`helper`, `strict`, `modules.<id>`). */
+  locked: string[];
   history: HistoryEntry[];
   locale: UiLocale;
   dir: 'ltr' | 'rtl';
@@ -119,6 +123,7 @@ const RESTRICTED_HOSTS = ['chromewebstore.google.com', 'chrome.google.com', 'mic
 export function createCore(deps: CoreDeps) {
   const { engine } = deps;
   let settingsCache: Settings | null = null;
+  let policyCache: ManagedPolicy | null = null;
   const catalogs = new Map<string, Catalog>();
   /**
    * Read-modify-write steps on storage run one after another, so parallel events cannot overwrite
@@ -175,9 +180,24 @@ export function createCore(deps: CoreDeps) {
     return v.level;
   }
 
-  async function getSettings(): Promise<Settings> {
+  /** The person's own settings, as stored. Changes start from these, so a policy is never written into them. */
+  async function getStored(): Promise<Settings> {
     if (!settingsCache) settingsCache = sanitizeSettings(await deps.local.get(SETTINGS_KEY).catch(() => undefined), deps.now());
     return settingsCache;
+  }
+
+  async function getPolicy(): Promise<ManagedPolicy> {
+    if (!policyCache) policyCache = parseManaged(deps.managed ? await deps.managed().catch(() => undefined) : undefined);
+    return policyCache;
+  }
+
+  /** The settings in force: the person's own, with anything a browser policy fixes on top. */
+  async function getEffective(): Promise<{ settings: Settings; locked: string[] }> {
+    return applyManaged(await getStored(), await getPolicy());
+  }
+
+  async function getSettings(): Promise<Settings> {
+    return (await getEffective()).settings;
   }
 
   async function saveSettings(next: Settings): Promise<Settings> {
@@ -204,11 +224,14 @@ export function createCore(deps: CoreDeps) {
 
   async function context(): Promise<models.ModelContext & { locale: UiLocale }> {
     const i = await i18n();
+    const settings = await getSettings();
     return {
       t: i.t,
       lang: i.locale,
       dir: i.dir,
       locale: i.locale,
+      helper: settings.helper,
+      strict: settings.strict,
       levelLabel: (level) => safe(() => engine.levelLabel(level, i.locale)) ?? level,
       scopeTitle: (category) => safe(() => engine.translate(`auth.scope.${category}.title`, i.locale)) ?? undefined,
     };
@@ -547,7 +570,7 @@ export function createCore(deps: CoreDeps) {
   }
 
   async function state(url: string): Promise<StateReply> {
-    const settings = await getSettings();
+    const { settings, locked } = await getEffective();
     const i = await i18n();
     const host = hostOf(url) ?? '';
     return {
@@ -555,6 +578,7 @@ export function createCore(deps: CoreDeps) {
       version: deps.version,
       engineVersion: engine.ENGINE_VERSION,
       settings,
+      locked,
       history: sanitizeHistory(await deps.local.get(HISTORY_KEY).catch(() => undefined)),
       locale: i.locale,
       dir: i.dir,
@@ -568,24 +592,33 @@ export function createCore(deps: CoreDeps) {
     switch (req.type) {
       case 'get-state':
         return state(req.url);
-      case 'set-settings':
-        await saveSettings(cleanAllowlist(sanitizeSettings(req.settings, deps.now())));
+      case 'set-settings': {
+        // The page sends the settings it showed, which include policy values: keep the stored ones for those.
+        const { locked } = await getEffective();
+        await saveSettings(cleanAllowlist(keepLocked(sanitizeSettings(req.settings, deps.now()), await getStored(), locked)));
         return { ok: true };
+      }
       case 'set-module': {
-        const s = await getSettings();
+        const s = await getStored();
         await saveSettings({ ...s, modules: { ...s.modules, [req.module]: req.enabled } });
         return { ok: true };
       }
       case 'add-trust': {
         const pattern = normalizePattern(req.pattern, isSharedBase);
         if (pattern === null || !(req.duration in TRUST_DURATIONS)) return { ok: false, error: 'invalid' };
-        const s = await getSettings();
+        const s = await getStored();
         await saveSettings({ ...s, allowlist: addTrust(s.allowlist, pattern, deps.now(), TRUST_DURATIONS[req.duration] ?? null) });
         return { ok: true };
       }
       case 'remove-trust': {
-        const s = await getSettings();
+        const s = await getStored();
         await saveSettings({ ...s, allowlist: removeTrust(s.allowlist, req.pattern.trim().toLowerCase()) });
+        return { ok: true };
+      }
+      case 'set-family': {
+        const s = await getStored();
+        const { locked } = await getEffective();
+        await saveSettings(keepLocked({ ...s, helper: sanitizeHelper(req.helper), strict: req.strict }, s, locked));
         return { ok: true };
       }
       case 'clear-history':
@@ -688,6 +721,7 @@ export function createCore(deps: CoreDeps) {
     /** Forget cached settings (storage changed elsewhere). */
     invalidate: (): void => {
       settingsCache = null;
+      policyCache = null;
     },
     navBefore: (tabId: number, url: string) => updateNav((s) => nav.beforeNavigate(s, tabId, url, deps.now())),
     navCommitted: (tabId: number, url: string, type: string | undefined, qualifiers: readonly string[] | undefined) => {

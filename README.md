@@ -5,7 +5,7 @@ A browser extension (Chrome and Edge first, Firefox build included) that guards 
 Blocklists miss new scam sites because attackers change addresses every few hours. The step they need from you does not change. SafetyCatch watches for that step, on your device, and explains in plain language what happened, why it is risky and what to do next.
 
 - **Who it is for:** anyone who uses a browser, including people who are not technical.
-- **Status:** 0.6.0, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 158 and Edge 158 (51 automated checks each); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
+- **Status:** 0.7.0, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 158 and Edge 158 (53 automated checks each); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
 - Part of the SafetyCatch suite; detection comes from the shared [safetycatch-engine](../safetycatch-engine/).
 
 > "SafetyCatch" is a working name.
@@ -86,7 +86,8 @@ To try it safely, run `pnpm run serve` and open <http://localhost:8377/>. These 
 
 - **The shield icon** opens the popup: whether protection is on for the current site, a switch for each protection, "Trust this site" and your recent warnings.
 - **Trust this site** switches every warning off for one site. It needs a press-and-hold and has an end date (1 hour, 1 day, 30 days, or until you remove it). Use it for sites you know well, such as documentation you copy commands from every day.
-- **Settings** (options page): the protection switches with explanations, the list of AI chat sites, trusted sites, language, export and import of settings, and a plain list of what is stored.
+- **Family safety** (options page), for a computer you set up for someone else: a name to show on every full-page warning ("Not sure? Ask Sam before you go on"), and a switch that takes "continue anyway" off full-page warnings. IT teams and families can fix these and the protection switches through Chrome or Edge policy so they cannot be changed: [docs/MANAGED.md](docs/MANAGED.md).
+- **Settings** (options page): the protection switches with explanations, family safety, the list of AI chat sites, trusted sites, language, export and import of settings, and a plain list of what is stored.
 
 Languages: English, Spanish, French, Portuguese, Arabic, Hindi, Urdu and Indonesian. All except English are **machine translations that still need review by native speakers**; the options page says so. Arabic and Urdu warnings are laid out right to left.
 
@@ -144,14 +145,14 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Development
 
 ```bash
-pnpm run check      # typecheck + 286 unit tests + build of both browser targets
+pnpm run check      # typecheck + 295 unit tests + build of both browser targets
 pnpm run smoke      # real-browser test: loads dist/chrome into headless Chrome or Edge
 pnpm run serve      # serves the harmless test pages on http://localhost:8377/
 ```
 
 - `pnpm run check` must pass before any change is merged.
 - Unit tests run on TypeScript directly with Node's test runner. They cover the decision logic, pre-filters, message protocol, allowlist and expiry, storage caps, navigation chain, download decisions, scope explanations, catalogs, the zip writer, the manifest, and the service-worker logic with the real engine. The page-world clipboard hooks are tested on a hundred-line fake window (`test/fake-window.ts`); no DOM library is used.
-- `pnpm run smoke` drives real, trusted mouse and keyboard events over the DevTools protocol and reads the warning UI through the protocol (page scripts cannot see it). It currently makes 51 checks (all passing in Chrome 158 and Edge 158 on Windows 11 on 2026-12-11): paste guard through four copy techniques and on a plain-http page, benign copies, look-alike sign-in, a fake sign-in window drawn in the page, a sign-in address pasted back ("ConsentFix"), pages that ask for a code meant for someone else, AI-chat redaction in three kinds of editor, risky download, device-code arrival, platform notice, popup, options and stored data.
+- `pnpm run smoke` drives real, trusted mouse and keyboard events over the DevTools protocol and reads the warning UI through the protocol (page scripts cannot see it). It currently makes 53 checks (all passing in Chrome 158 and Edge 158 on Windows 11 on 2026-12-11): paste guard through four copy techniques and on a plain-http page, benign copies, look-alike sign-in, a fake sign-in window drawn in the page, a sign-in address pasted back ("ConsentFix"), pages that ask for a code meant for someone else, AI-chat redaction in three kinds of editor, risky download, device-code arrival, platform notice, popup, options and stored data.
 
 Build output: `dist/chrome/`, `dist/firefox/`, `dist/safetycatch-browser-extension-<version>-<browser>.zip` (no source maps inside) and `dist/sourcemaps/` (readable source maps, kept out of the store packages).
 

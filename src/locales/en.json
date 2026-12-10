@@ -213,5 +213,13 @@
   "codepaste_never": "Real sites never ask you to copy this address and paste it back. This trick is called \"ConsentFix\".",
   "codepaste_do": "Close this page. If you already pasted it, sign out of all sessions of that account and change its password.",
   "codepaste_cancel": "Do not paste",
-  "codepaste_anyway": "Hold to paste anyway"
+  "codepaste_anyway": "Hold to paste anyway",
+  "family_ask": "Not sure? Ask {name} before you go on.",
+  "family_strict_note": "Family safety is on, so this warning has no \"continue anyway\". If you are sure the page is safe, ask the person who set up SafetyCatch.",
+  "opt_family_title": "Family safety",
+  "opt_family_help": "For a computer you set up for someone else. Nothing is sent to anyone: the name only appears in warnings on this computer.",
+  "opt_family_helper": "Someone to ask, shown on every full-page warning (a name, and a phone number if you like)",
+  "opt_family_strict": "No \"continue anyway\" on full-page warnings",
+  "opt_family_strict_desc": "Leaving the page or keeping the harmless clipboard note still works. Switch this off here to undo it.",
+  "opt_locked": "Set through browser policy. It can only be changed there."
 }

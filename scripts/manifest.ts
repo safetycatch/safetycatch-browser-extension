@@ -4,6 +4,7 @@
 // The extension manifest, generated per browser. Kept in code so tests can
 // assert the security-relevant parts (permissions, CSP, script worlds).
 
+import { MODULE_IDS } from '../src/shared/modules.ts';
 import { ICON_SIZES } from './icons.ts';
 
 export type Target = 'chrome' | 'firefox';
@@ -29,6 +30,26 @@ export const FIREFOX_ID = 'safetycatch-browser-extension@safetycatch.example';
 
 const MIN_CHROME = '120';
 const MIN_FIREFOX = '128.0';
+
+/** File name of the browser-policy schema (Chrome and Edge only), see docs/MANAGED.md. */
+export const MANAGED_SCHEMA_FILE = 'managed-schema.json';
+
+/** What an administrator or a family member may fix through browser policy. Read by src/shared/settings.ts (parseManaged). */
+export function managedSchema(): Record<string, unknown> {
+  return {
+    type: 'object',
+    properties: {
+      helper: { title: 'Someone to ask', description: 'Name (and phone number) shown on every full-page warning: "Not sure? Ask <helper> before you go on." At most 60 characters.', type: 'string' },
+      strict: { title: 'No "continue anyway"', description: 'When true, full-page warnings offer no way to continue to the page.', type: 'boolean' },
+      modules: {
+        title: 'Protections',
+        description: 'Switch protections on (true) or off (false) and lock them.',
+        type: 'object',
+        properties: Object.fromEntries(MODULE_IDS.map((id) => [id, { type: 'boolean' }])),
+      },
+    },
+  };
+}
 
 export function buildManifest(target: Target, version: string): Record<string, unknown> {
   const icons = Object.fromEntries(ICON_SIZES.map((s) => [String(s), `icons/icon-${s}.png`]));
@@ -64,6 +85,8 @@ export function buildManifest(target: Target, version: string): Record<string, u
   };
   if (target === 'chrome') {
     manifest['minimum_chrome_version'] = MIN_CHROME;
+    // Firefox takes extension policies from its own policies.json instead.
+    manifest['storage'] = { managed_schema: MANAGED_SCHEMA_FILE };
     manifest['background'] = { service_worker: 'background.js' };
   } else {
     // Firefox runs Manifest V3 background code as an event page, not a service worker.

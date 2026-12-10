@@ -12,7 +12,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ICON_SIZES, iconPng } from './icons.ts';
 import { localeFolders, messagesJson } from './locales.ts';
-import { buildManifest, TARGETS, type Target } from './manifest.ts';
+import { buildManifest, MANAGED_SCHEMA_FILE, managedSchema, TARGETS, type Target } from './manifest.ts';
 import { engineTablesSource, TABLES_FILE } from './engine-tables.ts';
 import { createZip, type ZipEntry } from './zip.ts';
 
@@ -73,6 +73,7 @@ async function buildTarget(target: Target): Promise<Array<[string, number]>> {
   mkdirSync(join(out, 'icons'), { recursive: true });
   for (const size of ICON_SIZES) writeFileSync(join(out, 'icons', `icon-${size}.png`), iconPng(size));
   writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(buildManifest(target, pkg.version), null, 2)}\n`);
+  if (target === 'chrome') writeFileSync(join(out, MANAGED_SCHEMA_FILE), `${JSON.stringify(managedSchema(), null, 2)}\n`);
   cpSync(join(root, 'LICENSE'), join(out, 'LICENSE.txt'));
   cpSync(join(root, 'NOTICE'), join(out, 'NOTICE.txt'));
 

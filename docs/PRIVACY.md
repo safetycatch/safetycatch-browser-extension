@@ -22,7 +22,7 @@ All of this is checked in memory by code that ships inside the extension, and th
 
 | What | Where | How long |
 |---|---|---|
-| Your settings: which protections are on, your list of AI chat sites, sites you chose to trust (with their end dates), your language | Browser extension storage on your device | Until you change them or remove the extension |
+| Your settings: which protections are on, your list of AI chat sites, sites you chose to trust (with their end dates), your language, and the family-safety name and switch if you set them | Browser extension storage on your device | Until you change them or remove the extension |
 | Recent warnings, at most 50: the site name, which protection fired, the names of the rules, the risk level, what happened (blocked, warned, restored...) and the time | Browser extension storage on your device | Until you clear the list or remove the extension. Older entries drop off after 50 |
 | The last few addresses visited in each open tab, "I chose to continue" marks, and downloads waiting for your decision | Browser memory only | Erased when the tab or the browser closes |
 

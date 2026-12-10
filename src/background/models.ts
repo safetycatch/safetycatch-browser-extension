@@ -27,6 +27,9 @@ export interface ModelContext {
   levelLabel(level: RiskLevel): string;
   /** Translated plain-language title of an engine scope category (`mail-send`), if the engine has one. */
   scopeTitle(category: string): string | undefined;
+  /** Family safety (options page or browser policy): someone to ask, and no "continue anyway". */
+  helper?: string;
+  strict?: boolean;
 }
 
 const MAX_RULE_IDS = 8;
@@ -49,8 +52,11 @@ function reasons(v: Verdict | null | undefined, max: number, skip: readonly stri
   return out;
 }
 
-function base(c: ModelContext, module: ModuleId, level: RiskLevel, label?: string): Pick<WarningModel, 'module' | 'level' | 'levelLabel' | 'lang' | 'dir' | 'brand' | 'moreLabel'> {
-  return { module, level, levelLabel: label ?? c.levelLabel(level), lang: c.lang, dir: c.dir, brand: c.t('brand'), moreLabel: c.t('more_reasons') };
+function base(c: ModelContext, module: ModuleId, level: RiskLevel, label?: string): Pick<WarningModel, 'module' | 'level' | 'levelLabel' | 'lang' | 'dir' | 'brand' | 'moreLabel' | 'ask' | 'strict'> {
+  const family: Pick<WarningModel, 'ask' | 'strict'> = {};
+  if (c.helper) family.ask = c.t('family_ask', { name: c.helper });
+  if (c.strict) family.strict = c.t('family_strict_note');
+  return { module, level, levelLabel: label ?? c.levelLabel(level), lang: c.lang, dir: c.dir, brand: c.t('brand'), moreLabel: c.t('more_reasons'), ...family };
 }
 
 function friction(c: ModelContext): NonNullable<WarningModel['friction']> {

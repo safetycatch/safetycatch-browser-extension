@@ -46,6 +46,8 @@ const core = createCore({
     ENGINE_VERSION: engine.ENGINE_VERSION,
   },
   local: area(chrome.storage.local),
+  // Firefox reads policies from its own policies.json and may have no managed area at all.
+  managed: async () => (chrome.storage.managed ? await chrome.storage.managed.get(null) : undefined),
   session: area(chrome.storage.session),
   now: () => Date.now(),
   uiLanguage: () => {
@@ -133,7 +135,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === 'local' && changes[SETTINGS_KEY]) core.invalidate();
+  if ((areaName === 'local' && changes[SETTINGS_KEY]) || areaName === 'managed') core.invalidate();
 });
 
 // ---------------------------------------------------------------- navigation chain

@@ -77,6 +77,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #f59e0b;outline-offse
 .fr label{display:block;margin-top:6px}
 .fr input{font:inherit;font-size:14px;margin-inline-start:6px;padding:5px 8px;width:9em;border:1px solid #6b7280;border-radius:6px;background:#fff;color:#111827}
 .cov{color:#b91c1c;font-weight:700}
+.ask{margin-top:14px;padding:10px 12px;border-radius:8px;background:#eff6ff;color:#1e3a8a;font-weight:700}
 [hidden]{display:none!important}
 .banners{position:absolute;top:0;inset-inline:0;display:flex;flex-direction:column}
 .banner{pointer-events:auto;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-start;background:#fff;color:#111827;border-bottom:5px solid var(--lvl);box-shadow:0 2px 14px rgba(0,0,0,.35);padding:10px 16px}
@@ -93,6 +94,7 @@ summary{color:#93c5fd}
 button.secondary{background:#111827;color:#93c5fd;border-color:#93c5fd}
 button.hold{background:#111827;color:#fecaca;border-color:#fecaca}
 .cov{color:#fca5a5}
+.ask{background:#172554;color:#dbeafe}
 .fr input{background:#1f2937;color:#f9fafb}
 }
 `;
@@ -442,8 +444,12 @@ export function createUi(w: Window, doc: Document): Ui {
       isOpen: () => modal === state,
     };
     state.onButton = (id) => onButton(id, handle);
+    // Family safety: who to ask, and (strict) a line instead of the "continue anyway" button.
+    if (model.ask) card.appendChild(el('p', 'ask', model.ask));
+    if (model.strict && model.buttons.some((b) => b.style === 'hold')) card.appendChild(el('p', 'more', model.strict));
     const row = el('div', 'row');
     for (const b of model.buttons) {
+      if (b.style === 'hold' && model.strict) continue;
       const { node, action } = makeButton(b, () => state.onButton(b.id));
       if (b.id === 'clear') state.clearButton = node;
       if (b.style === 'hold') {

@@ -214,5 +214,13 @@
   "codepaste_never": "Sites de verdade nunca pedem para copiar este endereço e colar de volta. Esse truque se chama \"ConsentFix\".",
   "codepaste_do": "Feche esta página. Se você já colou, encerre todas as sessões dessa conta e troque a senha.",
   "codepaste_cancel": "Não colar",
-  "codepaste_anyway": "Segure para colar mesmo assim"
+  "codepaste_anyway": "Segure para colar mesmo assim",
+  "family_ask": "Na dúvida? Pergunte a {name} antes de continuar.",
+  "family_strict_note": "A proteção familiar está ativada, por isso este aviso não tem «continuar mesmo assim». Se tiver certeza de que a página é segura, pergunte a quem instalou o SafetyCatch.",
+  "opt_family_title": "Proteção familiar",
+  "opt_family_help": "Para um computador que você configura para outra pessoa. Nada é enviado a ninguém: o nome só aparece nos avisos deste computador.",
+  "opt_family_helper": "Alguém a quem perguntar, mostrado em todo aviso de página inteira (um nome e, se quiser, um telefone)",
+  "opt_family_strict": "Sem «continuar mesmo assim» nos avisos de página inteira",
+  "opt_family_strict_desc": "Sair da página ou manter a nota inofensiva na área de transferência continua funcionando. Desative aqui para desfazer.",
+  "opt_locked": "Definido por uma política do navegador. Só pode ser alterado lá."
 }

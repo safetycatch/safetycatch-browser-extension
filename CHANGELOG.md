@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-11
+
+Family safety, for a computer you set up for someone else, and settings that IT teams and families can fix through browser policy.
+
+### Added
+
+- **Someone to ask.** Options page, new "Family safety" section: a name, and a phone number if you like, shown on every full-page warning in a blue box above the buttons: "Not sure? Ask Sam (07700 900123) before you go on." "Check with someone first" is the advice families, police and fraud services give most. Nothing is sent to that person.
+- **No "continue anyway".** A switch in the same section takes the hold-to-continue button off full-page warnings and says why: "Family safety is on, so this warning has no continue anyway". Leaving the page and keeping the harmless clipboard note still work. Banners are not changed.
+- **Browser policy (Chrome and Edge).** The extension now ships a policy schema (`managed-schema.json`). An administrator, or a family member with administrator rights, can fix the helper, the switch and each protection through the registry, a Linux policy file or device management; the options page shows those settings greyed out. Policy values are never copied into the stored settings, so removing the policy gives back the person's own choices. How to: [docs/MANAGED.md](docs/MANAGED.md). Reading a policy set in the Windows registry has not yet been tried in a real browser.
+- 8 new interface strings in all eight languages (machine translations, like the rest).
+- 9 new unit tests (295) and 2 new real-browser checks (53): the options page saves a helper and the switch, and a code-sharing page then gets a warning that names the helper and has only "Leave this page".
+
+### Changed
+
+- Saving settings from the options page keeps your own stored value for anything a policy fixes.
+
 ## [0.6.0] - 2026-12-11
 
 Warnings that fit on the screen and are easier to read. The changes follow published research on security warnings: lead with the harm, keep the safe choice in view, and put the details behind a disclosure.

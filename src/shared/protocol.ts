@@ -58,6 +58,7 @@ export type PageRequest =
   | { type: 'get-state'; url: string }
   | { type: 'set-settings'; settings: unknown }
   | { type: 'set-module'; module: ModuleId; enabled: boolean }
+  | { type: 'set-family'; helper: string; strict: boolean }
   | { type: 'add-trust'; pattern: string; duration: string }
   | { type: 'remove-trust'; pattern: string }
   | { type: 'clear-history' }
@@ -198,6 +199,8 @@ export function parsePageRequest(raw: unknown): PageRequest | null {
       return typeof r['settings'] === 'object' && r['settings'] !== null ? { type: 'set-settings', settings: r['settings'] } : null;
     case 'set-module':
       return isModuleId(r['module']) && typeof r['enabled'] === 'boolean' ? { type: 'set-module', module: r['module'], enabled: r['enabled'] } : null;
+    case 'set-family':
+      return typeof r['helper'] === 'string' && typeof r['strict'] === 'boolean' ? { type: 'set-family', helper: clip(r['helper'], 300), strict: r['strict'] } : null;
     case 'add-trust':
       return typeof r['pattern'] === 'string' && typeof r['duration'] === 'string' ? { type: 'add-trust', pattern: clip(r['pattern'], 300), duration: clip(r['duration'], 20) } : null;
     case 'remove-trust':

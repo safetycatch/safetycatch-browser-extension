@@ -42,6 +42,10 @@ export interface WarningModel {
   brand: string;
   /** Label of the fold that holds the reasons after the first two, on long lists ("More reasons"). */
   moreLabel?: string;
+  /** Family safety: "Not sure? Ask Sam before you go on." Shown on full-page warnings only. */
+  ask?: string;
+  /** Family safety: present when full-page warnings offer no "continue anyway"; the line says so. */
+  strict?: string;
   title: string;
   lead: string[];
   /** Paste warnings: which line to show depending on whether the clipboard could be cleared. */
@@ -106,6 +110,8 @@ export function parseModel(raw: unknown): WarningModel | null {
     ruleIds: strList(r['ruleIds'], 8, 64),
   };
   if (typeof r['moreLabel'] === 'string' && r['moreLabel'].trim() !== '') model.moreLabel = str(r['moreLabel'], 60);
+  if (typeof r['ask'] === 'string' && r['ask'].trim() !== '') model.ask = str(r['ask'], 200);
+  if (typeof r['strict'] === 'string' && r['strict'].trim() !== '') model.strict = str(r['strict'], 300);
   if (typeof r['cleared'] === 'string') model.cleared = str(r['cleared'], 400);
   if (typeof r['notCleared'] === 'string') model.notCleared = str(r['notCleared'], 400);
   if (typeof r['sample'] === 'object' && r['sample'] !== null) {
@@ -117,6 +123,6 @@ export function parseModel(raw: unknown): WarningModel | null {
     const word = str(f['word'], 30);
     if (word.trim().length > 0) model.friction = { hint: str(f['hint'], 120), typeLabel: str(f['typeLabel'], 200), word, covered: str(f['covered'], 300) };
   }
-  if (buttons.some((b) => b.style === 'hold') && !model.friction) return null;
+  if (buttons.some((b) => b.style === 'hold') && !model.friction && model.strict === undefined) return null;
   return model;
 }
