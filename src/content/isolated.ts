@@ -25,7 +25,8 @@ import { parseModel, type WarningModel } from '../shared/model.ts';
 import type { ModuleId } from '../shared/modules.ts';
 import { isPlatformHint } from '../shared/platform-hints.ts';
 import { hasInstructionHint, hasScareHint, isAuthUrlCandidate, looksRunnable, mightHoldSecret, needsCommandCheck } from '../shared/prefilter.ts';
-import { LIMITS, type AuthReply, type ClipboardReply, type ContentRequest, type LoginReply, type PageReply, type SecretsReply, type SupportReply } from '../shared/protocol.ts';
+import { hasPushLure } from '../shared/push-lure.ts';
+import { LIMITS, type AuthReply, type ClipboardReply, type ContentRequest, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply } from '../shared/protocol.ts';
 import { DEFAULT_AI_SITES, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { matchesSite } from '../shared/sites.ts';
 import { clip, displaySample } from '../shared/text.ts';
@@ -443,6 +444,9 @@ function onUp(m: UpMessage): void {
       tampered = true;
       backstop();
       return;
+    case 'n':
+      checkPush();
+      return;
     default:
       return;
   }
@@ -681,6 +685,25 @@ function checkLure(): void {
     const model = reply ? parseModel(reply.model) : null;
     if (!reply || !model || reply.ui === 'none' || lureDone) return;
     lureDone = true;
+    ui.banner(model);
+  });
+}
+
+// ---------------------------------------------------------------- fake "click Allow" prompts (top frame)
+
+let pushShown = false;
+let pushTries = 0;
+
+/** The page asked for notification permission. Warn when its text calls the Allow button proof of something. */
+function checkPush(): void {
+  if (!__TOP_FRAME__ || pushShown || pushTries >= 3 || !stillAlive()) return;
+  const text = pageText(LIMITS.pageText);
+  if (!hasPushLure(text.toLowerCase())) return;
+  pushTries++;
+  void ask<PushReply>({ type: 'check-push', pageText: text }, PASSIVE_TIMEOUT_MS).then((reply) => {
+    const model = reply ? parseModel(reply.model) : null;
+    if (!reply || !model || reply.ui !== 'banner' || pushShown) return;
+    pushShown = true;
     ui.banner(model);
   });
 }

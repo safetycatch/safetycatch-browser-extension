@@ -69,6 +69,8 @@ export function installHooks(w: Any): void {
   const typesOf = itemProto && getDesc(itemProto, 'types')?.get;
   const getType = itemProto && itemProto.getType;
   const blobText = w.Blob && w.Blob.prototype.text;
+  const NotificationCtor = w.Notification;
+  const permissionOf = NotificationCtor && getDesc(NotificationCtor, 'permission')?.get;
 
   const fieldGetters = (ctor: Any): Any => {
     const p = ctor && ctor.prototype;
@@ -346,6 +348,29 @@ export function installHooks(w: Any): void {
       },
     }).setData;
 
+  /** The browser will show its permission prompt only while the choice is still open. */
+  const permissionOpen = (): boolean => {
+    try {
+      return !!permissionOf && apply(permissionOf, NotificationCtor, []) === 'default';
+    } catch {
+      return false;
+    }
+  };
+
+  /**
+   * Notification permission requests are only reported, never delayed or changed: the content
+   * script decides on its own whether the page text turns the prompt into a trick.
+   */
+  const makePermission = (orig: Any, name: string): Any => {
+    const wrapper = {
+      [name](this: Any): Any {
+        if (!passive && up !== '' && permissionOpen()) send('n', 0, '');
+        return apply(orig, this, arguments as Any);
+      },
+    }[name];
+    return wrapper;
+  };
+
   const hook = (proto: Any, name: string, make: (orig: Any) => Any, track: boolean): void => {
     if (!proto) return;
     const d = getDesc(proto, name);
@@ -430,6 +455,8 @@ export function installHooks(w: Any): void {
     hook(clipProto, 'write', makeWrite, own);
     hook(key.prototype, 'execCommand', makeExec, own);
     hook(r.DataTransfer && r.DataTransfer.prototype, 'setData', makeSetData, own);
+    hook(r.Notification, 'requestPermission', (orig) => makePermission(orig, 'requestPermission'), own);
+    hook(r.PushManager && r.PushManager.prototype, 'subscribe', (orig) => makePermission(orig, 'subscribe'), own);
     hookFrameClass(r.HTMLIFrameElement);
     hookFrameClass(r.HTMLFrameElement);
     hookFrameClass(r.HTMLObjectElement);

@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+### Added
+
+- **Fake "click Allow" warning** (new protection `pushLure`, on by default, its own switch in the popup and settings). Some pages ask to send you notifications and claim that pressing Allow proves you are not a robot, opens the video or starts the download. Once allowed, the site can send fake virus alerts, prize messages and scam links to your desktop, even after the tab is closed. The extension now shows a banner, "Do not press Allow. Choose Block", with how to undo it if you already allowed, in all eight languages.
+  - It warns only when both are true: the page really asked for the permission while it was still undecided (`Notification.requestPermission` or `PushManager.subscribe`), and the page text presents Allow as proof of something (English, Spanish, French, Portuguese, Indonesian and German phrasings). An article that describes the trick does not ask for the permission, and cookie banners ("Allow all") are left alone.
+  - Nothing is blocked or delayed: the browser's own question is unchanged. The page-world hook only reports the request.
+  - Text drawn inside an image or a video is not seen.
+
 ## [0.2.3] - 2026-12-10
 
 ### Changed

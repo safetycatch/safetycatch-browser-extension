@@ -88,7 +88,7 @@ The notice appears only on platform host names (shared AI chats, site builders, 
 ## 7. Popup and options
 
 1. Click the shield icon on any ordinary site.
-   - Expected: "Protection is on for <site>", seven switches, "Trust this site", recent warnings from the steps above (site name, kind, level, time; never the copied text).
+   - Expected: "Protection is on for <site>", eight switches, "Trust this site", recent warnings from the steps above (site name, kind, level, time; never the copied text).
 2. Hold **Hold to trust <site>** with "1 hour" selected. Repeat a test from section 1 on that site.
    - Expected: no warning while trusted. The popup says until when. **Stop trusting this site** restores protection.
 3. Options page: switch a protection off and on; add `*.com` as a trusted site (refused); add `example.org` (accepted, listed with its end date, removable); export settings, change something, import the file (the change is undone).
@@ -133,3 +133,12 @@ The automated test cannot do this part: headless browsers refuse full screen.
 4. Open the page again, press **Scan now**, then hold the second button. Expected: the warning closes and is not shown again on this site in this tab (only the banner).
 5. Switch "Fake support alert warning" off in the popup and reload: no banner and no warning.
 6. Open a real support page of a security vendor that shows a phone number. Expected: no banner. If one appears, report the page address as a false alarm.
+
+## Fake "click Allow" prompt
+
+Use a fresh browser profile, or reset the notification permission for the test site afterwards (icon left of the address, site settings).
+
+1. Make a local page whose text says "Click Allow to verify that you are not a robot" and whose button calls `Notification.requestPermission()`. Serve it over `http://localhost`. Press the button. Expected: the browser's own question appears and, at the same time, a banner "Do not press Allow. Choose Block". The browser's question is unchanged.
+2. Choose Block in the browser's question and press the button again. Expected: no banner (the question no longer appears).
+3. Change the page text to "Get breaking news alerts" and reset the permission. Expected: the browser's question, no banner.
+4. Switch "Fake "click Allow" warning" off in the popup, reset the permission and use the lure page again: no banner.

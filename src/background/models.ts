@@ -267,6 +267,20 @@ export function supportModel(c: ModelContext, page: Verdict, blocking: boolean, 
   return model;
 }
 
+/** The page asked to send notifications and says that pressing Allow proves something. */
+export function pushModel(c: ModelContext): WarningModel {
+  return {
+    ...base(c, 'pushLure', 'high'),
+    kind: 'push-banner',
+    layout: 'banner',
+    title: c.t('push_title'),
+    lead: [c.t('push_lead')],
+    sections: sections({ title: c.t('what_to_do'), items: [c.t('push_do_block'), c.t('push_do_undo')] }),
+    buttons: [{ id: 'ok', label: c.t('btn_got_it'), style: 'primary' }],
+    ruleIds: ['page.push-allow-lure'],
+  };
+}
+
 /** Notice on a publish-anything platform that shows paste or download instructions. */
 export function lureModel(c: ModelContext, platform: string, page: Verdict | null, strong: boolean): WarningModel {
   return {

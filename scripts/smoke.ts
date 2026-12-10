@@ -761,6 +761,19 @@ async function main(): Promise<void> {
       check('fake support alert: a page that goes full screen is taken out of it and covered by the warning', free && wall.modalText.includes('out of full screen'), `full screen left: ${free}; ${wall.modalText.slice(0, 200)}`);
     });
 
+    await group('fake click-Allow prompt', async () => {
+      await tab.goto(`${site}/fake-allow.html`);
+      const before = await tab.ev<string>('Notification.permission');
+      if (before !== 'default') {
+        results.push(`SKIP  fake click-Allow prompt: notification permission is already "${before}" in this browser (see docs/MANUAL_TEST.md)`);
+        return;
+      }
+      await tab.click('#ask');
+      const banner = await tab.waitUi((v) => v.bannerText.includes('Do not press Allow'), 'the fake click-Allow banner');
+      const asked = await tab.ev<string>('document.getElementById("answer").textContent');
+      check('fake click-Allow prompt: a page that asks for notifications and calls Allow proof of being human gets a banner; the request itself still runs', banner.bannerText.includes('Choose Block') && asked.startsWith('a'), `${asked}; ${banner.bannerText.slice(0, 160)}`);
+    });
+
     await group('platform lure', async () => {
       let ok = false;
       for (const host of PLATFORM_HOSTS) {

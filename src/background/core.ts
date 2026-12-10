@@ -23,7 +23,8 @@ import type { ModuleId } from '../shared/modules.ts';
 import * as nav from '../shared/navchain.ts';
 import { isPlatformHint } from '../shared/platform-hints.ts';
 import { looksRunnable } from '../shared/prefilter.ts';
-import type { AskPush, AuthReply, ClipboardReply, ContentRequest, LoginReply, PageReply, PageRequest, SecretsReply, ShowPush, SupportReply } from '../shared/protocol.ts';
+import { hasPushLure } from '../shared/push-lure.ts';
+import type { AskPush, AuthReply, ClipboardReply, ContentRequest, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply } from '../shared/protocol.ts';
 import { importSettings, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { hostOf, isHttpUrl, originPath } from '../shared/sites.ts';
 import * as models from './models.ts';
@@ -419,6 +420,18 @@ export function createCore(deps: CoreDeps) {
     return { ui, model };
   }
 
+  async function checkPush(req: Extract<ContentRequest, { type: 'check-push' }>, sender: Sender): Promise<PushReply> {
+    const settings = await getSettings();
+    const url = sender.tabUrl;
+    if (!settings.modules.pushLure || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, url)) return { ui: 'none' };
+    // The content script already looked; the text is checked again here because the page world is not trusted.
+    if (!hasPushLure(req.pageText.toLowerCase())) return { ui: 'none' };
+    const c = await context();
+    const model = models.pushModel(c);
+    void record(url, 'pushLure', model.level, model.ruleIds, 'warned');
+    return { ui: 'banner', model };
+  }
+
   async function checkSecrets(req: Extract<ContentRequest, { type: 'check-secrets' }>, sender: Sender): Promise<SecretsReply> {
     const settings = await getSettings();
     if (!settings.modules.aiPaste || isTrusted(settings, sender.tabUrl)) return { action: 'allow' };
@@ -446,6 +459,8 @@ export function createCore(deps: CoreDeps) {
         return checkPage(req, sender);
       case 'check-support':
         return checkSupport(req, sender);
+      case 'check-push':
+        return checkPush(req, sender);
       case 'check-secrets':
         return checkSecrets(req, sender);
       case 'report':
