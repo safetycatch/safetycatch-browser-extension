@@ -15,6 +15,7 @@
   "confirm_word": "allow",
   "covered_warning": "Something on this page is covering this warning, so the hold button is switched off. Close this tab if you are not sure.",
   "why_title": "Why this is risky",
+  "more_reasons": "More reasons",
   "what_to_do": "What to do",
   "clipboard_note": "SafetyCatch removed a risky command that a web page copied. Nothing was run. You can copy your own text again now.",
   "paste_title_hidden": "This page secretly copied a command",

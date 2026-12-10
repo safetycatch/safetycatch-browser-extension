@@ -49,8 +49,8 @@ function reasons(v: Verdict | null | undefined, max: number, skip: readonly stri
   return out;
 }
 
-function base(c: ModelContext, module: ModuleId, level: RiskLevel, label?: string): Pick<WarningModel, 'module' | 'level' | 'levelLabel' | 'lang' | 'dir' | 'brand'> {
-  return { module, level, levelLabel: label ?? c.levelLabel(level), lang: c.lang, dir: c.dir, brand: c.t('brand') };
+function base(c: ModelContext, module: ModuleId, level: RiskLevel, label?: string): Pick<WarningModel, 'module' | 'level' | 'levelLabel' | 'lang' | 'dir' | 'brand' | 'moreLabel'> {
+  return { module, level, levelLabel: label ?? c.levelLabel(level), lang: c.lang, dir: c.dir, brand: c.t('brand'), moreLabel: c.t('more_reasons') };
 }
 
 function friction(c: ModelContext): NonNullable<WarningModel['friction']> {

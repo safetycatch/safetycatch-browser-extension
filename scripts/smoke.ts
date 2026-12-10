@@ -17,7 +17,7 @@
 // the test cannot reach the internet.
 
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
@@ -33,6 +33,8 @@ const extensionDir = join(root, 'dist', 'chrome');
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const PERF = process.argv.includes('--perf');
 const VERBOSE = process.argv.includes('--verbose');
+/** `--shots=<folder>`: save a screenshot of each main warning there (for design review and store images). */
+const SHOTS = process.argv.find((a) => a.startsWith('--shots='))?.slice('--shots='.length) ?? '';
 /** Upper limit for the functional checks. */
 const LIMIT_MS = 240_000;
 
@@ -179,6 +181,16 @@ class Tab {
     for (const method of ['Page.enable', 'Runtime.enable', 'DOM.enable']) await tab.send(method);
     await tab.send('Emulation.setFocusEmulationEnabled', { enabled: true });
     return tab;
+  }
+
+  /** With `--shots`, save what the tab shows now as <name>.png. */
+  async shot(name: string): Promise<void> {
+    if (!SHOTS) return;
+    mkdirSync(SHOTS, { recursive: true });
+    // A page that keeps the renderer busy can stall a capture: give up after 5 seconds, the checks matter more.
+    const got = (await Promise.race([this.send('Page.captureScreenshot', { format: 'png' }), sleep(5000).then(() => null)])) as { data: string } | null;
+    if (got) writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(got.data, 'base64'));
+    else console.log(`screenshot ${name}: the capture did not finish in 5 seconds`);
   }
 
   send(method: string, params: Json = {}): Promise<Json> {
@@ -590,6 +602,7 @@ async function main(): Promise<void> {
       const command = await tab.ev<string>('window.testCommand()');
       await tab.click('#verify');
       const view = await tab.waitUi((v) => v.modalText.includes('secretly copied'), 'the paste warning');
+      await tab.shot('paste-warning');
       const clip = await readClipboard();
       check('fake CAPTCHA (clipboard API): clipboard is replaced by a harmless note', clip.startsWith(NOTE) && !clip.includes('Write-Output'), `clipboard: ${clip.slice(0, 120)}`);
       check('fake CAPTCHA: full-page warning explains what happened', view.modalText.includes('localhost') && view.modalText.includes('Real websites never ask'), view.modalText.slice(0, 200));
@@ -659,9 +672,11 @@ async function main(): Promise<void> {
     await group('look-alike sign-in', async () => {
       await tab.goto(`${site}/lookalike-login.html`);
       const banner = await tab.waitUi((v) => v.bannerText.includes('fake PayPal'), 'the look-alike banner');
+      await tab.shot('lookalike-banner');
       check('look-alike page: banner names the brand and the real address', banner.bannerText.includes('paypal.com') && banner.bannerText.includes('localhost'), banner.bannerText.slice(0, 300));
       await tab.click('#password');
       const modal = await tab.waitUi((v) => v.modalText.includes('fake PayPal'), 'the look-alike warning');
+      await tab.shot('lookalike-warning');
       check('look-alike page: focusing the password field shows a full-page warning', modal.modalText.includes('The real PayPal address is paypal.com'), modal.modalText.slice(0, 300));
       await tab.press('Hold to stay and type anyway', 1900);
       await sleep(300);
@@ -797,6 +812,7 @@ async function main(): Promise<void> {
     await group('fake support alert', async () => {
       await tab.goto(`${site}/fake-support.html`);
       const banner = await tab.waitUi((v) => v.bannerText.includes('This alert is fake'), 'the fake support banner');
+      await tab.shot('support-banner');
       check('fake support alert: a banner on a page that says the computer is locked and gives a number', banner.modalText.trim() === '' && banner.bannerText.includes('Do not call the number'), banner.bannerText.slice(0, 200));
       await tab.click('#scan');
       await sleep(600);
@@ -857,6 +873,7 @@ async function main(): Promise<void> {
     await group('code-sharing scam', async () => {
       await tab.goto(`${site}/code-relay.html?kind=link`);
       const wall = await tab.waitUi((v) => v.modalText.includes('Do not type this code into WhatsApp'), 'the code-relay full-page warning');
+      await tab.shot('code-relay-warning');
       check('code-sharing scam: a "verify to view the photo" page with a code to type into WhatsApp gets the full-page warning', wall.modalText.includes('Linked devices') && wall.modalText.includes('Leave this page'), wall.modalText.slice(0, 200));
       await tab.goto(`${site}/code-relay.html?kind=bank`);
       await sleep(2500);

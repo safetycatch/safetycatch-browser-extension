@@ -185,3 +185,11 @@ test('sub-frame relay requests carry a model object and nothing else', () => {
   assert.deepEqual(parseContentRequest({ type: 'show-top', model: { kind: 'paste-notice' } }), { type: 'show-top', model: { kind: 'paste-notice' } });
   for (const model of [undefined, null, 'text', 3]) assert.equal(parseContentRequest({ type: 'ask-top', model }), null);
 });
+
+test('warning model: the "More reasons" label is kept, capped, and dropped when empty', () => {
+  const raw = { kind: 'paste-block', layout: 'page', module: 'pasteGuard', level: 'high', title: 't', lead: [], sections: [], buttons: [{ id: 'keep', label: 'Keep it removed' }] };
+  assert.equal(parseModel({ ...raw, moreLabel: 'More reasons' })?.moreLabel, 'More reasons');
+  assert.ok((parseModel({ ...raw, moreLabel: 'x'.repeat(500) })?.moreLabel?.length ?? 0) <= 60);
+  assert.equal(parseModel({ ...raw, moreLabel: '  ' })?.moreLabel, undefined);
+  assert.equal(parseModel({ ...raw, moreLabel: 5 })?.moreLabel, undefined);
+});

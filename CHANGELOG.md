@@ -4,9 +4,23 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-11
+
+Warnings that fit on the screen and are easier to read. The changes follow published research on security warnings: lead with the harm, keep the safe choice in view, and put the details behind a disclosure.
+
+### Changed
+
+- **Long warnings keep their buttons in view.**
+  - When a warning has a long section after the first one (usually the detailed reasons, more than 300 characters), that section is folded under its own heading, for example "▸ Why this is risky (2)". The code-sharing warning in an 800-pixel-high window used to push "Leave this page" to the bottom edge; it now shows the harm, "What to do" and both buttons without scrolling.
+  - A list of more than three items shows the first two and folds the rest under "More reasons (2)". The paste warning lists up to five reasons.
+  - Folded text is one click or key press away (the folded heading works with the keyboard and screen readers); nothing was removed from any warning.
+- **Larger text.** Warning text, lists, section headings and buttons are 16 px (were 15 px); banner text is 15 px (was 14 px) with taller buttons (40 px).
+
 ### Added
 
+- One new interface string, "More reasons", in all eight languages (machine translations, like the rest), and one unit test (286).
 - `pnpm run smoke -- --perf` also measures a busy page (it changes twice a second and wakes the code-relay check) for 20 seconds, and reports the extension's own CPU from a sampled profile. That figure is steadier than Chrome's page totals, which varied by more than 100 ms between runs on this PC. On 0.5.1 the extension used 22 to 29 ms of CPU in 20 seconds, about 0.1 % of one core. Results and two dropped clean-ups (they did not measure faster): [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- `pnpm run smoke -- --shots=<folder>` saves a screenshot of the main warnings (paste, look-alike banner and page, fake support banner, code-sharing page), for design review and store images. A capture that does not finish in 5 seconds is skipped and reported; the checks still run.
 
 ## [0.5.1] - 2026-12-11
 

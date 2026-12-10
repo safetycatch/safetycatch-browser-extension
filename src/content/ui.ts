@@ -41,6 +41,11 @@ export interface Ui {
 /** Level colours. All give at least 4.5:1 contrast with white text; the level is always written out too. */
 const COLORS: Readonly<Record<RiskLevel, string>> = { safe: '#166534', low: '#1d4ed8', medium: '#92400e', high: '#c2410c', critical: '#b91c1c' };
 
+/** In a list of more than three items, items after the second go into a fold. */
+const FOLD_AFTER = 2;
+/** A section after the first with more text than this is folded whole. */
+const FOLD_CHARS = 300;
+
 const CSS = `
 :host{all:initial}
 *,*::before,*::after{box-sizing:border-box}
@@ -51,15 +56,18 @@ const CSS = `
 .head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px;font-weight:700;color:#374151}
 .pill{background:var(--lvl);color:#fff;border-radius:999px;padding:2px 12px;font-size:13px;font-weight:700}
 h1{font-size:22px;line-height:1.3;margin:10px 0 6px;font-weight:700}
-h2{font-size:15px;margin:16px 0 4px;font-weight:700}
-p{margin:6px 0;font-size:15px}
+h2{font-size:16px;margin:16px 0 4px;font-weight:700}
+p{margin:6px 0;font-size:16px}
 ul{margin:4px 0;padding-inline-start:22px}
-li{font-size:15px;margin:3px 0}
+li{font-size:16px;margin:3px 0}
+details{margin:2px 0 0}
+summary{cursor:pointer;font-size:16px;font-weight:700;color:#1d4ed8;padding:6px 0;margin-top:8px}
+summary:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 .status{font-weight:700}
 pre{direction:ltr;text-align:left;unicode-bidi:isolate;margin:6px 0;padding:10px;max-height:150px;overflow:auto;white-space:pre-wrap;word-break:break-all;background:#f3f4f6;color:#111827;border:1px solid #9ca3af;border-radius:8px;font:13px/1.45 ui-monospace,Consolas,Menlo,monospace;user-select:none;-webkit-user-select:none}
 .more{font-size:13px;color:#4b5563}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:9px 16px;border-radius:8px;border:2px solid #1d4ed8;background:#1d4ed8;color:#fff;cursor:pointer}
+button{font:inherit;font-size:16px;font-weight:700;min-height:44px;padding:9px 16px;border-radius:8px;border:2px solid #1d4ed8;background:#1d4ed8;color:#fff;cursor:pointer}
 button.secondary{background:#fff;color:#1d4ed8}
 button.hold{position:relative;overflow:hidden;background:#fff;color:#7f1d1d;border-color:#7f1d1d;touch-action:none}
 button.hold .bar{position:absolute;top:0;bottom:0;inset-inline-start:0;width:0;background:rgba(127,29,29,.22)}
@@ -73,14 +81,15 @@ button:focus-visible,input:focus-visible{outline:3px solid #f59e0b;outline-offse
 .banners{position:absolute;top:0;inset-inline:0;display:flex;flex-direction:column}
 .banner{pointer-events:auto;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-start;background:#fff;color:#111827;border-bottom:5px solid var(--lvl);box-shadow:0 2px 14px rgba(0,0,0,.35);padding:10px 16px}
 .banner .txt{flex:1 1 320px;min-width:0}
-.banner strong{display:block;font-size:15px}
-.banner p,.banner li{font-size:14px;margin:2px 0}
-.banner button{min-height:36px;padding:5px 14px;font-size:14px}
+.banner strong{display:block;font-size:16px}
+.banner p,.banner li{font-size:15px;margin:2px 0}
+.banner button{min-height:40px;padding:6px 14px;font-size:15px}
 @media (prefers-color-scheme:dark){
 .card,.banner{background:#111827;color:#f9fafb}
 .head{color:#d1d5db}
 pre{background:#1f2937;color:#f9fafb;border-color:#6b7280}
 .more,.fr{color:#d1d5db}
+summary{color:#93c5fd}
 button.secondary{background:#111827;color:#93c5fd;border-color:#93c5fd}
 button.hold{background:#111827;color:#fecaca;border-color:#fecaca}
 .cov{color:#fca5a5}
@@ -387,12 +396,33 @@ export function createUi(w: Window, doc: Document): Ui {
       desc.appendChild(status);
     }
     card.appendChild(desc);
-    for (const section of model.sections) {
+    model.sections.forEach((section, index) => {
+      // A long section after the first (usually the detailed reasons) is folded whole under its
+      // own heading, so the buttons stay in view; the first section always shows.
+      if (index > 0 && section.title && section.items.join('').length > FOLD_CHARS) {
+        const fold = el('details');
+        fold.appendChild(el('summary', undefined, `${section.title} (${section.items.length})`));
+        const list = el('ul');
+        for (const item of section.items) list.appendChild(el('li', undefined, item));
+        fold.appendChild(list);
+        card.appendChild(fold);
+        return;
+      }
       if (section.title) card.appendChild(el('h2', undefined, section.title));
       const list = el('ul');
-      for (const item of section.items) list.appendChild(el('li', undefined, item));
+      // Long lists show two items and fold the rest (details on request).
+      const folded = model.moreLabel && section.items.length > FOLD_AFTER + 1 ? section.items.slice(FOLD_AFTER) : [];
+      for (const item of section.items.slice(0, section.items.length - folded.length)) list.appendChild(el('li', undefined, item));
       card.appendChild(list);
-    }
+      if (folded.length > 0) {
+        const fold = el('details');
+        fold.appendChild(el('summary', undefined, `${model.moreLabel} (${folded.length})`));
+        const rest = el('ul');
+        for (const item of folded) rest.appendChild(el('li', undefined, item));
+        fold.appendChild(rest);
+        card.appendChild(fold);
+      }
+    });
     if (model.sample) {
       card.appendChild(el('h2', undefined, model.sample.title));
       const pre = el('pre', undefined, model.sample.text);

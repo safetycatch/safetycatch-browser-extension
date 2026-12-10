@@ -16,6 +16,7 @@
   "confirm_word": "autoriser",
   "covered_warning": "Quelque chose sur cette page recouvre cet avertissement : le bouton à maintenir est donc désactivé. Fermez cet onglet en cas de doute.",
   "why_title": "Pourquoi c'est risqué",
+  "more_reasons": "Autres raisons",
   "what_to_do": "Que faire",
   "clipboard_note": "SafetyCatch a retiré une commande risquée qu'une page web avait copiée. Rien n'a été exécuté. Vous pouvez de nouveau copier votre propre texte.",
   "paste_title_hidden": "Cette page a copié une commande en cachette",

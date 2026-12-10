@@ -16,6 +16,7 @@
   "confirm_word": "permitir",
   "covered_warning": "Algo en esta página está tapando este aviso, así que el botón de mantener pulsado está desactivado. Cierra esta pestaña si no estás seguro.",
   "why_title": "Por qué es arriesgado",
+  "more_reasons": "Más motivos",
   "what_to_do": "Qué hacer",
   "clipboard_note": "SafetyCatch quitó un comando peligroso que una página web había copiado. No se ejecutó nada. Ya puedes volver a copiar tu propio texto.",
   "paste_title_hidden": "Esta página copió un comando a escondidas",

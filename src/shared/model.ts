@@ -40,6 +40,8 @@ export interface WarningModel {
   lang: string;
   dir: 'ltr' | 'rtl';
   brand: string;
+  /** Label of the fold that holds the reasons after the first two, on long lists ("More reasons"). */
+  moreLabel?: string;
   title: string;
   lead: string[];
   /** Paste warnings: which line to show depending on whether the clipboard could be cleared. */
@@ -103,6 +105,7 @@ export function parseModel(raw: unknown): WarningModel | null {
     buttons,
     ruleIds: strList(r['ruleIds'], 8, 64),
   };
+  if (typeof r['moreLabel'] === 'string' && r['moreLabel'].trim() !== '') model.moreLabel = str(r['moreLabel'], 60);
   if (typeof r['cleared'] === 'string') model.cleared = str(r['cleared'], 400);
   if (typeof r['notCleared'] === 'string') model.notCleared = str(r['notCleared'], 400);
   if (typeof r['sample'] === 'object' && r['sample'] !== null) {
