@@ -34,7 +34,7 @@ test('levels: isLevel rejects other values', () => {
 });
 
 test('modules: the protections with stable ids', () => {
-  assert.deepEqual([...MODULE_IDS], ['pasteGuard', 'authFlow', 'lookalike', 'platformLure', 'aiPaste', 'downloads', 'supportScam', 'pushLure']);
+  assert.deepEqual([...MODULE_IDS], ['pasteGuard', 'authFlow', 'lookalike', 'platformLure', 'aiPaste', 'downloads', 'supportScam', 'pushLure', 'codeRelay']);
   assert.equal(isModuleId('aiPaste'), true);
   assert.equal(isModuleId('toString'), false);
 });

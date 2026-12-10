@@ -26,9 +26,10 @@ import type { ModuleId } from '../shared/modules.ts';
 import { isPlatformHint } from '../shared/platform-hints.ts';
 import { hasInstructionHint, hasScareHint, isAuthUrlCandidate, looksRunnable, mightHoldSecret, needsCommandCheck } from '../shared/prefilter.ts';
 import { fakeWindowHost } from '../shared/drawn-window.ts';
+import { hasCodeRelayHint, isCodeField, type FieldInfo } from '../shared/code-relay.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
 import { isLoopbackHost, isSignInCodeLink } from '../shared/signin-code.ts';
-import { LIMITS, type AuthReply, type ClipboardReply, type ContentRequest, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply, type CodePasteReply, type WindowReply } from '../shared/protocol.ts';
+import { LIMITS, type AuthReply, type ClipboardReply, type CodeRelayReply, type ContentRequest, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply, type CodePasteReply, type WindowReply } from '../shared/protocol.ts';
 import { DEFAULT_AI_SITES, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { matchesSite } from '../shared/sites.ts';
 import { clip, displaySample } from '../shared/text.ts';
@@ -940,6 +941,69 @@ function checkSupport(): void {
   });
 }
 
+// ---------------------------------------------------------------- pages that ask for a security code (top frame)
+
+let codeShown: 'none' | 'banner' | 'page' = 'none';
+/** Answers asked for, and page reads, on this page: both capped, because the page text is read again after changes. */
+let codeTries = 0;
+let codeReads = 0;
+let codeText = '';
+let codeTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** What an input field says about itself (type, autocomplete, name, placeholder, label). */
+function fieldInfo(node: unknown): FieldInfo | null {
+  if (!(node instanceof HTMLInputElement)) return null;
+  let label = node.getAttribute('aria-label') ?? '';
+  try {
+    for (const l of node.labels ?? []) label += ` ${l.textContent ?? ''}`;
+  } catch {
+    // no labels
+  }
+  const attr = (name: string): string => clip(node.getAttribute(name) ?? '', 200);
+  return { tag: 'input', type: node.type, autocomplete: attr('autocomplete'), name: attr('name'), id: attr('id'), placeholder: attr('placeholder'), label: clip(label, 200), inputMode: attr('inputmode'), maxLength: node.maxLength };
+}
+
+/** Does the page ask for a code that would reach someone else? The engine decides; this only reads the page. */
+function checkCodeRelay(): void {
+  codeTimer = undefined;
+  if (!__TOP_FRAME__ || codeShown === 'page' || codeTries >= 5 || codeReads >= 15 || !stillAlive()) return;
+  codeReads++;
+  const text = pageText(LIMITS.pageText);
+  if (text === codeText || !hasCodeRelayHint(text.toLowerCase())) return;
+  codeText = text;
+  codeTries++;
+  void ask<CodeRelayReply>({ type: 'check-code-relay', pageText: text }, PASSIVE_TIMEOUT_MS).then((reply) => {
+    const model = reply ? parseModel(reply.model) : null;
+    if (!reply || !model || reply.ui === 'none' || codeShown === 'page') return;
+    if (reply.ui === 'page') {
+      codeShown = 'page';
+      ui.modal(model, (id, h) => {
+        if (id === 'leave') {
+          leave();
+        } else if (id === 'continue') {
+          h.close();
+          tell({ type: 'ack', scope: 'code' });
+          report('codeRelay', 'proceeded', model);
+        }
+      });
+    } else if (codeShown === 'none') {
+      codeShown = 'banner';
+      ui.banner(model);
+    }
+  });
+}
+
+function scheduleCodeCheck(delay: number): void {
+  if (codeTimer === undefined && codeShown !== 'page') codeTimer = setTimeout(checkCodeRelay, delay);
+}
+
+/** The person went to type into a one-time-code field: read the page again now (the code step often appears later). */
+function codeFieldFocused(e: Event): void {
+  if (!__TOP_FRAME__ || codeShown === 'page') return;
+  const info = fieldInfo(eventField(e));
+  if (info && isCodeField(info)) checkCodeRelay();
+}
+
 // ---------------------------------------------------------------- wiring
 
 function poke(): void {
@@ -967,7 +1031,10 @@ function onTrusted(e: Event): void {
     poke();
     scheduleWindowScan();
   }
-  else loginBlocks(e);
+  else {
+    if (e.type === 'focusin') codeFieldFocused(e);
+    loginBlocks(e);
+  }
 }
 
 const channel = idle ? null : createIsoChannel(w, (bytes) => crypto.getRandomValues(bytes), onUp);
@@ -1008,10 +1075,12 @@ if (__TOP_FRAME__) {
       new MutationObserver(() => {
         if (scanTimer === undefined) scanTimer = setTimeout(scanForPassword, 700);
         scheduleWindowScan(900);
+        scheduleCodeCheck(2500);
       }).observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['type'] });
     }
     for (const delay of [900, 4000, 10_000]) setTimeout(checkLure, delay);
     for (const delay of [1500, 6000]) setTimeout(checkSupport, delay);
+    scheduleCodeCheck(1800);
     // A page that takes over the screen or the pointer is checked at that moment.
     for (const type of ['fullscreenchange', 'pointerlockchange']) doc.addEventListener(type, checkSupport, true);
   };

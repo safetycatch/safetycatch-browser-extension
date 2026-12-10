@@ -12,7 +12,7 @@ To warn you, the extension has to look at a few things at the moment they matter
 
 - **Text a web page puts on your clipboard**, to see whether it is a dangerous command.
 - **Text you paste into an AI chat site**, to see whether it contains passwords, keys, card or ID numbers.
-- **The address and visible text of a page** that shows a password box, a device-code sign-in, an app-approval request, or instructions on a publish-anything platform.
+- **The address and visible text of a page** that shows a password box, a device-code sign-in, an app-approval request, instructions on a publish-anything platform, a fake support or "click Allow" alert, or a request for a security code (a code to type into a chat app, the code your bank sent, a code "to close the case").
 - **How a tab reached a sign-in page** (the last few addresses of that tab).
 - **The name and source address of a download.**
 

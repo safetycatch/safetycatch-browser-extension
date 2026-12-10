@@ -805,6 +805,24 @@ async function main(): Promise<void> {
       check('fake click-Allow prompt: a page that asks for notifications and calls Allow proof of being human gets a banner; the request itself still runs', banner.bannerText.includes('Choose Block') && asked.startsWith('a'), `${asked}; ${banner.bannerText.slice(0, 160)}`);
     });
 
+    await group('code-sharing scam', async () => {
+      await tab.goto(`${site}/code-relay.html?kind=link`);
+      const wall = await tab.waitUi((v) => v.modalText.includes('Do not type this code into WhatsApp'), 'the code-relay full-page warning');
+      check('code-sharing scam: a "verify to view the photo" page with a code to type into WhatsApp gets the full-page warning', wall.modalText.includes('Linked devices') && wall.modalText.includes('Leave this page'), wall.modalText.slice(0, 200));
+      await tab.goto(`${site}/code-relay.html?kind=bank`);
+      await sleep(2500);
+      const quiet = (await tab.ui()).text.trim() === '';
+      await tab.click('#pay');
+      await tab.ev('(document.getElementById("code").focus(), true)');
+      const bank = await tab.waitUi((v) => v.modalText.includes('Do not type the code your bank sent'), 'the bank-code warning');
+      check('code-sharing scam: a toll page is quiet until it asks for the code your bank sent, then warns', quiet && bank.modalText.includes('Apple Pay'), `quiet before: ${quiet}; ${bank.modalText.slice(0, 160)}`);
+      await tab.goto(`${site}/code-relay.html?kind=honest`);
+      await tab.ev('(document.getElementById("code").focus(), true)');
+      await sleep(3500);
+      const left = (await tab.ui()).text.trim();
+      check('code-sharing scam: an ordinary "enter the code we sent" sign-in page stays quiet', left === '', left.slice(0, 160));
+    });
+
     await group('platform lure', async () => {
       let ok = false;
       for (const host of PLATFORM_HOSTS) {

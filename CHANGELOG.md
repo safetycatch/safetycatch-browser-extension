@@ -4,6 +4,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
+A warning for pages that ask for a security code meant for someone else.
+
+### Added
+
+- **Code-sharing scam warning** (new protection `codeRelay`, on by default, its own switch in the popup and settings). Some pages get you to hand over a security code without ever asking for a password:
+  - a fake "verify to view the photo" or vote page shows a code and tells you to enter it in WhatsApp or Telegram. The code links the page owner's browser to your account as a new device ("GhostPairing", Gen Digital, December 2025);
+  - a toll, parcel or shop page asks for "the code your bank sent". On such pages the code usually adds your card to the criminal's phone wallet;
+  - a fake support page wants a code "to close the case". The code signs them in to your account.
+
+  When the page tells the whole story (engine combination rules, high) a full-page warning covers it, with what the code really does, what to do and how to undo it (log out unknown devices under Linked devices; call the number on your card; change the password). Staying needs a press-and-hold, and the same site then gets only a banner in that tab. A single sentence that asks for such a code (medium) gets a banner. In all eight languages.
+  - The page text is read after the page loads, after it changes (at most 15 reads per page) and when you click into a one-time-code box (`autocomplete="one-time-code"`, or a box named or labelled as a code; card security codes, postcodes and promo codes are not counted). Only text that has a code word together with a chat app, a bank or a case goes to the service worker, which checks it again and asks the engine. Top frame only.
+  - Detection comes from engine 0.1.25 (`page.code-relay.*` rules), which stays quiet on the companies' own sites (WhatsApp Web shows a linking code) and on ordinary "enter the code we sent" sign-in pages.
+- Test page `test/pages/code-relay.html` (three variants) and three smoke checks, 49 in all. 11 unit tests, 280 in all.
+
+### Changed
+
+- Built with detection engine 0.1.25. The background script is now 1,003 KB, so its size limit in `scripts/build.ts` is 1.2 MB (the limit only catches the engine being pulled into a page script).
+
 ## [0.4.0] - 2026-12-10
 
 Two sign-in tricks that need no malware and get past two-factor checks.

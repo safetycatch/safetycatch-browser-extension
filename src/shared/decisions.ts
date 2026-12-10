@@ -125,6 +125,17 @@ export function decideSupportScam(page: CheckedLevel, isSupportScam: boolean, tr
   return trapped ? 'interstitial' : 'banner';
 }
 
+export type CodeRelayUi = 'none' | 'banner' | 'page';
+
+/**
+ * Code-relay page: a full-page warning when the engine found the whole story (a combination rule,
+ * high), a banner for a single sentence that asks for a code (medium).
+ */
+export function decideCodeRelay(page: CheckedLevel, found: 'none' | 'clue' | 'combo'): CodeRelayUi {
+  if (found === 'combo' && atLeast(page, 'high')) return 'page';
+  return found !== 'none' && atLeast(page, 'medium') ? 'banner' : 'none';
+}
+
 export type AiPasteAction = 'allow' | 'prompt' | 'unchecked';
 
 /** Pasting into an AI chat: stop for medium or worse (keys, passwords, card and ID numbers), not for low (emails, phones). */

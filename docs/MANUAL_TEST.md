@@ -88,7 +88,7 @@ The notice appears only on platform host names (shared AI chats, site builders, 
 ## 7. Popup and options
 
 1. Click the shield icon on any ordinary site.
-   - Expected: "Protection is on for <site>", eight switches, "Trust this site", recent warnings from the steps above (site name, kind, level, time; never the copied text).
+   - Expected: "Protection is on for <site>", nine switches, "Trust this site", recent warnings from the steps above (site name, kind, level, time; never the copied text).
 2. Hold **Hold to trust <site>** with "1 hour" selected. Repeat a test from section 1 on that site.
    - Expected: no warning while trusted. The popup says until when. **Stop trusting this site** restores protection.
 3. Options page: switch a protection off and on; add `*.com` as a trusted site (refused); add `example.org` (accepted, listed with its end date, removable); export settings, change something, import the file (the change is undone).
@@ -133,6 +133,15 @@ The automated test cannot do this part: headless browsers refuse full screen.
 4. Open the page again, press **Scan now**, then hold the second button. Expected: the warning closes and is not shown again on this site in this tab (only the banner).
 5. Switch "Fake support alert warning" off in the popup and reload: no banner and no warning.
 6. Open a real support page of a security vendor that shows a phone number. Expected: no banner. If one appears, report the page address as a false alarm.
+
+## Code-sharing scam warning
+
+1. Run `pnpm run serve` and open `code-relay.html?kind=link` (a fake "verify to view the photo" page with a code to type into WhatsApp). Expected within two seconds: a full-page warning "Do not type this code into WhatsApp or Telegram", with "What to do" (including Linked devices) and the buttons **Leave this page** and **Hold to stay on this page**.
+2. Hold the second button. Expected: the warning closes. Reload: only a banner now (for this site in this tab).
+3. Open `code-relay.html?kind=bank`. Expected: nothing while only the card form shows. Press **Pay** and click into the code box. Expected: a full-page warning "Do not type the code your bank sent" that mentions Apple Pay and Google Wallet.
+4. Open `code-relay.html?kind=honest` and click into the code box. Expected: nothing.
+5. Switch "Code-sharing scam warning" off in the popup and open the first page again: no warning.
+6. Open `https://web.whatsapp.com/` and choose "Link with phone number". Expected: no warning on WhatsApp's own site.
 
 ## Fake "click Allow" prompt
 

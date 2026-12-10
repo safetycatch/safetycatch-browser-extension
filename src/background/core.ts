@@ -13,7 +13,8 @@
 
 import type { SecretsVerdict, Verdict } from 'safetycatch-engine';
 import { addTrust, findTrust, normalizePattern, removeTrust, TRUST_DURATIONS, type TrustEntry } from '../shared/allowlist.ts';
-import { asAuthFlow, decideAiPaste, decideAuth, decideDownload, decideLogin, decideLure, decidePaste, decideSupportScam } from '../shared/decisions.ts';
+import { codeRelayOf, hasCodeRelayHint } from '../shared/code-relay.ts';
+import { asAuthFlow, decideAiPaste, decideAuth, decideCodeRelay, decideDownload, decideLogin, decideLure, decidePaste, decideSupportScam } from '../shared/decisions.ts';
 import { downloadName, opsForChoice, sanitizePending, type DownloadOp, type PendingDownload } from '../shared/downloads.ts';
 import { addEntry, HISTORY_KEY, makeEntry, sanitizeHistory, type HistoryAction, type HistoryEntry } from '../shared/history.ts';
 import { localeDir, localeFolder, makeTranslate, parseMessages, pickLocale, type Catalog, type Translate, type UiLocale } from '../shared/i18n.ts';
@@ -26,7 +27,7 @@ import { looksRunnable } from '../shared/prefilter.ts';
 import { fakeWindowHost } from '../shared/drawn-window.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
 import { isLoopbackHost, isSignInCodeLink } from '../shared/signin-code.ts';
-import type { AskPush, AuthReply, ClipboardReply, ContentRequest, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply, WindowReply, CodePasteReply } from '../shared/protocol.ts';
+import type { AckScope, AskPush, AuthReply, ClipboardReply, CodeRelayReply, ContentRequest, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply, WindowReply, CodePasteReply } from '../shared/protocol.ts';
 import { importSettings, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { hostOf, isHttpUrl, originPath } from '../shared/sites.ts';
 import * as models from './models.ts';
@@ -287,7 +288,7 @@ export function createCore(deps: CoreDeps) {
     }).catch(() => undefined);
   }
 
-  const ackKey = (sender: Sender, scope: 'auth' | 'login' | 'support'): string => `${sender.tabId}|${scope}|${(scope === 'auth' ? originPath(sender.tabUrl) : hostOf(sender.tabUrl)) ?? ''}`;
+  const ackKey = (sender: Sender, scope: AckScope): string => `${sender.tabId}|${scope}|${(scope === 'auth' ? originPath(sender.tabUrl) : hostOf(sender.tabUrl)) ?? ''}`;
 
   // ------------------------------------------------------------------ checks asked for by content scripts
 
@@ -434,6 +435,24 @@ export function createCore(deps: CoreDeps) {
     return { ui: 'banner', model };
   }
 
+  async function checkCodeRelay(req: Extract<ContentRequest, { type: 'check-code-relay' }>, sender: Sender): Promise<CodeRelayReply> {
+    const settings = await getSettings();
+    const url = sender.tabUrl;
+    if (!settings.modules.codeRelay || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, url)) return { ui: 'none' };
+    if (!hasCodeRelayHint(req.pageText.toLowerCase())) return { ui: 'none' };
+    // The engine leaves out these rules on a company's own sites (WhatsApp Web shows a linking code, banks ask for theirs).
+    const page = safe(() => engine.analyzePageText(req.pageText, { url }));
+    if (!page) return { ui: 'none' };
+    const found = codeRelayOf(page.findings.map((f) => f.ruleId));
+    let ui = decideCodeRelay(levelOf(page), found ? (found.combo ? 'combo' : 'clue') : 'none');
+    if (ui === 'none' || !found) return { ui: 'none' };
+    if (ui === 'page' && (await isAcked(ackKey(sender, 'code')))) ui = 'banner';
+    const c = await context();
+    const model = models.codeRelayModel(c, localized(page, c.locale), found.kind, ui === 'page');
+    void record(url, 'codeRelay', model.level, model.ruleIds, 'warned');
+    return { ui, model };
+  }
+
   async function checkWindow(req: Extract<ContentRequest, { type: 'check-window' }>, sender: Sender): Promise<WindowReply> {
     const settings = await getSettings();
     const url = sender.tabUrl;
@@ -489,6 +508,8 @@ export function createCore(deps: CoreDeps) {
         return checkSupport(req, sender);
       case 'check-push':
         return checkPush(req, sender);
+      case 'check-code-relay':
+        return checkCodeRelay(req, sender);
       case 'check-window':
         return checkWindow(req, sender);
       case 'check-code-paste':

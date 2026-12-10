@@ -34,18 +34,23 @@ export type ContentRequest =
   | { type: 'check-support'; pageText: string; trapped: boolean }
   /** The page asked for notification permission; is its text a fake "click Allow" lure? */
   | { type: 'check-push'; pageText: string }
+  /** Does the page ask for a security code that will reach someone else (a code-relay page)? */
+  | { type: 'check-code-relay'; pageText: string }
   /** A box drawn on the page shows this sign-in site's address as text (a fake pop-up window?). */
   | { type: 'check-window'; shown: string }
   /** The person is pasting or dropping a sign-in address that carries a code ("ConsentFix"). */
   | { type: 'check-code-paste'; text: string }
   | { type: 'check-secrets'; text: string }
   | { type: 'report'; module: ModuleId; action: HistoryAction; level: RiskLevel; ruleIds: string[] }
-  | { type: 'ack'; scope: 'auth' | 'login' | 'support' }
+  | { type: 'ack'; scope: AckScope }
   | { type: 'leave' }
   /** From a sub-frame (which has no warning UI of its own): show this warning in the top frame and return the button pressed. */
   | { type: 'ask-top'; model: unknown }
   /** From a sub-frame: show this notice in the top frame. */
   | { type: 'show-top'; model: unknown };
+
+export type AckScope = 'auth' | 'login' | 'support' | 'code';
+const ACK_SCOPES: readonly string[] = ['auth', 'login', 'support', 'code'];
 
 export type DownloadChoice = 'resume' | 'cancel' | 'delete' | 'keep';
 
@@ -90,6 +95,11 @@ export interface SupportReply {
 }
 export interface PushReply {
   ui: 'none' | 'banner';
+  model?: unknown;
+}
+export interface CodeRelayReply {
+  /** `page`: full-page warning (the whole story is on the page); `banner`: one sentence asks for a code. */
+  ui: 'none' | 'banner' | 'page';
   model?: unknown;
 }
 export interface WindowReply {
@@ -147,6 +157,9 @@ export function parseContentRequest(raw: unknown): ContentRequest | null {
     case 'check-push':
       if (typeof r['pageText'] !== 'string') return null;
       return { type: 'check-push', pageText: clip(r['pageText'], LIMITS.pageText) };
+    case 'check-code-relay':
+      if (typeof r['pageText'] !== 'string') return null;
+      return { type: 'check-code-relay', pageText: clip(r['pageText'], LIMITS.pageText) };
     case 'check-window':
       if (typeof r['shown'] !== 'string') return null;
       return { type: 'check-window', shown: clip(r['shown'], 300) };
@@ -160,7 +173,7 @@ export function parseContentRequest(raw: unknown): ContentRequest | null {
       if (!isModuleId(r['module']) || !isHistoryAction(r['action']) || !isLevel(r['level'])) return null;
       return { type: 'report', module: r['module'], action: r['action'], level: r['level'], ruleIds: cleanRuleIds(r['ruleIds']) };
     case 'ack':
-      return r['scope'] === 'auth' || r['scope'] === 'login' || r['scope'] === 'support' ? { type: 'ack', scope: r['scope'] } : null;
+      return typeof r['scope'] === 'string' && ACK_SCOPES.includes(r['scope']) ? { type: 'ack', scope: r['scope'] as AckScope } : null;
     case 'leave':
       return { type: 'leave' };
     case 'ask-top':
@@ -205,7 +218,7 @@ export function parsePageRequest(raw: unknown): PageRequest | null {
 }
 
 /** Names of the request types a content script may send. Everything else needs an extension page as sender. */
-export const CONTENT_TYPES: readonly string[] = ['check-clipboard', 'check-login', 'check-auth', 'check-page', 'check-support', 'check-push', 'check-window', 'check-code-paste', 'check-secrets', 'report', 'ack', 'leave', 'ask-top', 'show-top'];
+export const CONTENT_TYPES: readonly string[] = ['check-clipboard', 'check-login', 'check-auth', 'check-page', 'check-support', 'check-push', 'check-code-relay', 'check-window', 'check-code-paste', 'check-secrets', 'report', 'ack', 'leave', 'ask-top', 'show-top'];
 
 export function isContentType(raw: unknown): boolean {
   return typeof raw === 'object' && raw !== null && CONTENT_TYPES.includes((raw as Record<string, unknown>)['type'] as string);

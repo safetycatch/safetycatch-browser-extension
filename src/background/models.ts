@@ -9,6 +9,7 @@
  */
 
 import type { Verdict } from 'safetycatch-engine';
+import type { CodeRelayKind } from '../shared/code-relay.ts';
 import type { PasteSource } from '../shared/decisions.ts';
 import type { Translate } from '../shared/i18n.ts';
 import { maxOf, rank, type RiskLevel } from '../shared/levels.ts';
@@ -279,6 +280,46 @@ export function pushModel(c: ModelContext): WarningModel {
     buttons: [{ id: 'ok', label: c.t('btn_got_it'), style: 'primary' }],
     ruleIds: ['page.push-allow-lure'],
   };
+}
+
+function codeWords(c: ModelContext, kind: CodeRelayKind): { title: string; lead: string; act: string; undo: string } {
+  switch (kind) {
+    case 'link':
+      return { title: c.t('code_title_link'), lead: c.t('code_lead_link'), act: c.t('code_do_link'), undo: c.t('code_undo_link') };
+    case 'bank':
+      return { title: c.t('code_title_bank'), lead: c.t('code_lead_bank'), act: c.t('code_do_bank'), undo: c.t('code_undo_bank') };
+    case 'case':
+      return { title: c.t('code_title_case'), lead: c.t('code_lead_case'), act: c.t('code_do_case'), undo: c.t('code_undo_case') };
+  }
+}
+
+/**
+ * A page that asks for a security code that will reach someone else: a code to type into WhatsApp or
+ * Telegram (links the page owner's device), the code a bank sent (adds the card to their phone wallet), or a
+ * code "to close the case" (signs them in). `blocking`: the page tells the whole story, so the warning covers it.
+ */
+export function codeRelayModel(c: ModelContext, page: Verdict, kind: CodeRelayKind, blocking: boolean): WarningModel {
+  const w = codeWords(c, kind);
+  const steps = [w.act, w.undo];
+  const model: WarningModel = {
+    ...base(c, 'codeRelay', blocking ? maxOf('high', page.level) : maxOf('medium', page.level)),
+    kind: blocking ? 'code-relay' : 'code-relay-banner',
+    layout: blocking ? 'page' : 'banner',
+    title: w.title,
+    lead: [w.lead],
+    sections: blocking
+      ? sections({ title: c.t('what_to_do'), items: steps }, { title: c.t('why_title'), items: reasons(page, 2) })
+      : sections({ title: '', items: [steps[0] ?? ''] }),
+    buttons: blocking
+      ? [
+          { id: 'leave', label: c.t('btn_leave'), style: 'primary' },
+          { id: 'continue', label: c.t('code_continue_hold'), style: 'hold' },
+        ]
+      : [{ id: 'ok', label: c.t('btn_got_it'), style: 'primary' }],
+    ruleIds: ruleIdsOf(page),
+  };
+  if (blocking) model.friction = friction(c);
+  return model;
 }
 
 /** Notice on a publish-anything platform that shows paste or download instructions. */
