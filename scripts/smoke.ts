@@ -38,6 +38,8 @@ const LIMIT_MS = 240_000;
 
 /** Host names that stand in for real sign-in and platform sites; all are mapped to the local test server. */
 const DEVICE_HOSTS = ['aka.ms', 'microsoft.com'];
+/** A stand-in website that is not localhost, for the "ConsentFix" paste guard (which stays quiet on localhost). */
+const PASTE_HOST = 'free-tools.example';
 const PLATFORM_HOSTS = ['safetycatch-test.weebly.com', 'safetycatch-test.wixsite.com', 'safetycatch-test.blogspot.com'];
 
 function browsers(): string[] {
@@ -330,7 +332,7 @@ async function waitForExtension(cdp: Cdp): Promise<string> {
 }
 
 async function launch(browser: string, withExtension: boolean): Promise<Launched> {
-  const maps = [...DEVICE_HOSTS, ...PLATFORM_HOSTS].map((h) => `MAP ${h} 127.0.0.1`);
+  const maps = [...DEVICE_HOSTS, ...PLATFORM_HOSTS, PASTE_HOST].map((h) => `MAP ${h} 127.0.0.1`);
   const base = [
     '--headless=new',
     '--no-first-run',
@@ -759,6 +761,35 @@ async function main(): Promise<void> {
       await sleep(500);
       const free = await tab.ev<boolean>('document.fullscreenElement === null');
       check('fake support alert: a page that goes full screen is taken out of it and covered by the warning', free && wall.modalText.includes('out of full screen'), `full screen left: ${free}; ${wall.modalText.slice(0, 200)}`);
+    });
+
+    await group('fake sign-in window', async () => {
+      await tab.goto(`${site}/drawn-window.html`);
+      await sleep(1800);
+      check('fake sign-in window: nothing is shown while the drawn window is hidden', await noUi());
+      await tab.click('#signin');
+      const view = await tab.waitUi((v) => v.modalText.includes('This sign-in window is fake'), 'the fake sign-in window warning');
+      check('fake sign-in window: a box drawn by the page with a Google address bar as text gets a full-page warning', view.modalText.includes('accounts.google.com') && view.modalText.includes('dragged outside the browser'), view.modalText.slice(0, 240));
+    });
+
+    await group('sign-in address paste (ConsentFix)', async () => {
+      if (!(await tab.goto(`http://${PASTE_HOST}:${port}/code-paste.html`, 6000)) || !(await tab.ev<string>('document.title')).includes('Finish setting up')) {
+        results.push(`SKIP  sign-in address paste: ${PASTE_HOST} could not be opened`);
+        return;
+      }
+      await tab.click('#copy-code');
+      await tab.click('#area');
+      await tab.paste();
+      const view = await tab.waitUi((v) => v.modalText.includes('Do not paste this sign-in address'), 'the sign-in address warning');
+      check('ConsentFix: pasting a localhost sign-in address with a code into a website is held back and explained', view.modalText.includes(PASTE_HOST) && view.modalText.includes('ConsentFix'), view.modalText.slice(0, 240));
+      await tab.press('Do not paste');
+      await sleep(300);
+      check('ConsentFix: "Do not paste" pastes nothing', (await tab.ev<string>('document.getElementById("area").value')) === '' && (await noUi()));
+      await tab.click('#copy-plain');
+      await tab.click('#area');
+      await tab.paste();
+      await sleep(600);
+      check('ConsentFix: an ordinary address pastes normally, no dialog', (await tab.ev<string>('document.getElementById("area").value')) === 'https://example.com/settings' && (await noUi()));
     });
 
     await group('fake click-Allow prompt', async () => {

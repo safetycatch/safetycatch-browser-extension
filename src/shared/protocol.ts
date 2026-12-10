@@ -34,6 +34,10 @@ export type ContentRequest =
   | { type: 'check-support'; pageText: string; trapped: boolean }
   /** The page asked for notification permission; is its text a fake "click Allow" lure? */
   | { type: 'check-push'; pageText: string }
+  /** A box drawn on the page shows this sign-in site's address as text (a fake pop-up window?). */
+  | { type: 'check-window'; shown: string }
+  /** The person is pasting or dropping a sign-in address that carries a code ("ConsentFix"). */
+  | { type: 'check-code-paste'; text: string }
   | { type: 'check-secrets'; text: string }
   | { type: 'report'; module: ModuleId; action: HistoryAction; level: RiskLevel; ruleIds: string[] }
   | { type: 'ack'; scope: 'auth' | 'login' | 'support' }
@@ -88,6 +92,16 @@ export interface PushReply {
   ui: 'none' | 'banner';
   model?: unknown;
 }
+export interface WindowReply {
+  ui: 'none' | 'modal';
+  model?: unknown;
+}
+
+export interface CodePasteReply {
+  action: 'allow' | 'prompt';
+  model?: unknown;
+}
+
 export interface SecretsReply {
   action: AiPasteAction;
   redacted?: string;
@@ -133,6 +147,12 @@ export function parseContentRequest(raw: unknown): ContentRequest | null {
     case 'check-push':
       if (typeof r['pageText'] !== 'string') return null;
       return { type: 'check-push', pageText: clip(r['pageText'], LIMITS.pageText) };
+    case 'check-window':
+      if (typeof r['shown'] !== 'string') return null;
+      return { type: 'check-window', shown: clip(r['shown'], 300) };
+    case 'check-code-paste':
+      if (typeof r['text'] !== 'string') return null;
+      return { type: 'check-code-paste', text: clip(r['text'], 9000) };
     case 'check-secrets':
       if (typeof r['text'] !== 'string') return null;
       return { type: 'check-secrets', text: clip(r['text'], LIMITS.text) };
@@ -185,7 +205,7 @@ export function parsePageRequest(raw: unknown): PageRequest | null {
 }
 
 /** Names of the request types a content script may send. Everything else needs an extension page as sender. */
-export const CONTENT_TYPES: readonly string[] = ['check-clipboard', 'check-login', 'check-auth', 'check-page', 'check-support', 'check-push', 'check-secrets', 'report', 'ack', 'leave', 'ask-top', 'show-top'];
+export const CONTENT_TYPES: readonly string[] = ['check-clipboard', 'check-login', 'check-auth', 'check-page', 'check-support', 'check-push', 'check-window', 'check-code-paste', 'check-secrets', 'report', 'ack', 'leave', 'ask-top', 'show-top'];
 
 export function isContentType(raw: unknown): boolean {
   return typeof raw === 'object' && raw !== null && CONTENT_TYPES.includes((raw as Record<string, unknown>)['type'] as string);

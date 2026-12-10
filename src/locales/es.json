@@ -97,8 +97,8 @@
   "mod_aiPaste": "Revisión de secretos al pegar en chats de IA",
   "mod_downloads": "Aviso de descarga arriesgada",
   "mod_pasteGuard_desc": "Impide que las páginas web pongan comandos peligrosos en tu portapapeles (CAPTCHA falsos y páginas de error falsas).",
-  "mod_authFlow_desc": "Explica las páginas de código de dispositivo y de aprobación de apps, y avisa si llegaste a ellas desde un correo u otro sitio.",
-  "mod_lookalike_desc": "Avisa antes de que escribas una contraseña en una página que imita a una marca conocida.",
+  "mod_authFlow_desc": "Explica las páginas de código de dispositivo y de aprobación de apps, avisa si llegaste a ellas desde un correo u otro sitio, y detiene el pegado de una dirección de inicio de sesión con código en un sitio web.",
+  "mod_lookalike_desc": "Avisa antes de que escribas una contraseña en una página que imita a una marca conocida, y cuando una página dibuja una ventana de inicio de sesión falsa.",
   "mod_platformLure_desc": "En chats de IA compartidos, creadores de sitios y servicios parecidos, te recuerda que la página la escribió una persona desconocida.",
   "mod_aiPaste_desc": "Antes de que un texto entre en un chat de IA, busca contraseñas, claves y números de tarjeta o de documento, y ofrece ocultarlos.",
   "mod_downloads_desc": "Pone en pausa las descargas que parecen disfrazadas o peligrosas y te pregunta primero.",
@@ -183,5 +183,16 @@
   "audit_r_history": "Puede leer tu historial de navegación.",
   "audit_r_dev": "Se cargó a mano en modo de desarrollador.",
   "audit_r_admin": "La instaló tu organización.",
-  "opt_version": "Versión {version}, motor de detección {engine}"
+  "opt_version": "Versión {version}, motor de detección {engine}",
+  "window_title": "Esta ventana de inicio de sesión es falsa",
+  "window_lead": "Esta página ({site}) ha dibujado un recuadro que parece una ventana de inicio de sesión de {shown}, con una barra de direcciones que solo es una imagen. Las ventanas de inicio de sesión reales las abre su navegador, no las dibuja una página.",
+  "window_never": "Si escribe su contraseña en ella, la recibe esta página, no {shown}.",
+  "window_do_drag": "Compruébelo: una ventana real se puede arrastrar fuera del navegador y su dirección se puede seleccionar. Esta no puede salir de la página.",
+  "window_do_direct": "Para iniciar sesión, cierre esta página y abra {shown} usted mismo, o use su app.",
+  "codepaste_title": "No pegue esta dirección de inicio de sesión",
+  "codepaste_lead": "Está pegando la dirección que mostró su navegador después de iniciar sesión. Contiene un código de un solo uso para su cuenta. Si la pega en {site}, ese sitio puede entrar como usted, sin su contraseña.",
+  "codepaste_never": "Los sitios reales nunca piden copiar esta dirección y pegarla de vuelta. Este truco se llama \"ConsentFix\".",
+  "codepaste_do": "Cierre esta página. Si ya la pegó, cierre todas las sesiones de esa cuenta y cambie su contraseña.",
+  "codepaste_cancel": "No pegar",
+  "codepaste_anyway": "Mantenga pulsado para pegar igualmente"
 }

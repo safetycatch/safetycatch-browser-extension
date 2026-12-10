@@ -97,8 +97,8 @@
   "mod_aiPaste": "Pemeriksaan rahasia saat menempel ke obrolan AI",
   "mod_downloads": "Peringatan unduhan berisiko",
   "mod_pasteGuard_desc": "Mencegah halaman web menaruh perintah berbahaya di papan klip Anda (CAPTCHA palsu dan halaman galat palsu).",
-  "mod_authFlow_desc": "Menjelaskan halaman kode perangkat dan halaman persetujuan aplikasi, serta memperingatkan jika Anda tiba di sana dari email atau situs lain.",
-  "mod_lookalike_desc": "Memperingatkan sebelum Anda mengetik kata sandi di halaman yang meniru merek terkenal.",
+  "mod_authFlow_desc": "Menjelaskan halaman kode perangkat dan halaman persetujuan aplikasi, memperingatkan jika Anda tiba di sana dari email atau situs lain, dan mencegah Anda menempel alamat masuk berisi kode ke sebuah situs.",
+  "mod_lookalike_desc": "Memperingatkan sebelum Anda mengetik kata sandi di halaman yang meniru merek terkenal, dan saat sebuah halaman menggambar jendela masuk palsu.",
   "mod_platformLure_desc": "Di obrolan AI yang dibagikan, pembuat situs, dan layanan serupa, mengingatkan bahwa halaman itu ditulis oleh orang tak dikenal.",
   "mod_aiPaste_desc": "Sebelum teks masuk ke obrolan AI, memeriksa kata sandi, kunci, nomor kartu dan nomor identitas, lalu menawarkan untuk menyembunyikannya.",
   "mod_downloads_desc": "Menjeda unduhan yang tampak disamarkan atau berbahaya dan bertanya kepada Anda dulu.",
@@ -183,5 +183,16 @@
   "audit_r_history": "Dapat membaca riwayat penjelajahan Anda.",
   "audit_r_dev": "Dimuat secara manual dalam mode pengembang.",
   "audit_r_admin": "Dipasang oleh organisasi Anda.",
-  "opt_version": "Versi {version}, mesin deteksi {engine}"
+  "opt_version": "Versi {version}, mesin deteksi {engine}",
+  "window_title": "Jendela masuk ini palsu",
+  "window_lead": "Halaman ini ({site}) menggambar kotak yang mirip jendela masuk {shown}, dengan bilah alamat yang hanya gambar. Jendela masuk yang asli dibuka oleh browser Anda, bukan digambar oleh halaman.",
+  "window_never": "Jika Anda mengetik kata sandi di sana, kata sandi itu dikirim ke halaman ini, bukan ke {shown}.",
+  "window_do_drag": "Periksa: jendela asli bisa diseret ke luar browser dan alamatnya bisa dipilih. Jendela ini tidak bisa keluar dari halaman.",
+  "window_do_direct": "Untuk masuk, tutup halaman ini lalu buka {shown} sendiri, atau gunakan aplikasinya.",
+  "codepaste_title": "Jangan tempel alamat masuk ini",
+  "codepaste_lead": "Anda menempelkan alamat yang ditampilkan browser setelah Anda masuk. Alamat itu berisi kode sekali pakai untuk akun Anda. Jika Anda menempelkannya di {site}, situs itu bisa masuk sebagai Anda, tanpa kata sandi.",
+  "codepaste_never": "Situs asli tidak pernah meminta Anda menyalin alamat ini lalu menempelkannya kembali. Trik ini disebut \"ConsentFix\".",
+  "codepaste_do": "Tutup halaman ini. Jika Anda sudah menempelkannya, keluar dari semua sesi akun itu dan ganti kata sandinya.",
+  "codepaste_cancel": "Jangan tempel",
+  "codepaste_anyway": "Tahan untuk tetap menempel"
 }

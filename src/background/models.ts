@@ -356,3 +356,39 @@ export function downloadModel(c: ModelContext, name: string, site: string, verdi
     ruleIds: ruleIdsOf(verdict),
   };
 }
+
+/** A sign-in "pop-up" drawn inside the page (browser in the browser). */
+export function fakeWindowModel(c: ModelContext, shown: string, site: string): WarningModel {
+  return {
+    ...base(c, 'lookalike', 'high'),
+    kind: 'fake-window',
+    layout: 'page',
+    title: c.t('window_title'),
+    lead: [c.t('window_lead', { shown, site }), c.t('window_never')],
+    sections: sections({ title: c.t('what_to_do'), items: [c.t('window_do_drag'), c.t('window_do_direct', { shown })] }),
+    buttons: [
+      { id: 'leave', label: c.t('btn_leave'), style: 'primary' },
+      { id: 'stay', label: c.t('login_stay_hold'), style: 'hold' },
+    ],
+    friction: friction(c),
+    ruleIds: ['page.fake-window'],
+  };
+}
+
+/** Pasting or dropping a sign-in address with a code into a website ("ConsentFix"). */
+export function codePasteModel(c: ModelContext, site: string): WarningModel {
+  return {
+    ...base(c, 'authFlow', 'high'),
+    kind: 'code-paste',
+    layout: 'dialog',
+    title: c.t('codepaste_title'),
+    lead: [c.t('codepaste_lead', { site }), c.t('codepaste_never')],
+    sections: sections({ title: c.t('what_to_do'), items: [c.t('codepaste_do')] }),
+    buttons: [
+      { id: 'cancel', label: c.t('codepaste_cancel'), style: 'primary' },
+      { id: 'anyway', label: c.t('codepaste_anyway'), style: 'hold' },
+    ],
+    friction: friction(c),
+    ruleIds: ['auth.code-paste'],
+  };
+}

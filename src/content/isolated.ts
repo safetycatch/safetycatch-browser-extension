@@ -25,13 +25,15 @@ import { parseModel, type WarningModel } from '../shared/model.ts';
 import type { ModuleId } from '../shared/modules.ts';
 import { isPlatformHint } from '../shared/platform-hints.ts';
 import { hasInstructionHint, hasScareHint, isAuthUrlCandidate, looksRunnable, mightHoldSecret, needsCommandCheck } from '../shared/prefilter.ts';
+import { fakeWindowHost } from '../shared/drawn-window.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
-import { LIMITS, type AuthReply, type ClipboardReply, type ContentRequest, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply } from '../shared/protocol.ts';
+import { isLoopbackHost, isSignInCodeLink } from '../shared/signin-code.ts';
+import { LIMITS, type AuthReply, type ClipboardReply, type ContentRequest, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply, type CodePasteReply, type WindowReply } from '../shared/protocol.ts';
 import { DEFAULT_AI_SITES, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { matchesSite } from '../shared/sites.ts';
 import { clip, displaySample } from '../shared/text.ts';
 import { createIsoChannel } from './channel-iso.ts';
-import { deepActive, insertText, saveTarget } from './insert.ts';
+import { deepActive, insertText, saveTarget, type SavedTarget } from './insert.ts';
 import { createUi, type ModalHandle } from './ui.ts';
 import { createRelayUi } from './ui-relay.ts';
 
@@ -497,9 +499,97 @@ function aiActive(): boolean {
   return s.modules.aiPaste && matchesSite(location.hostname, location.pathname, s.aiSites) && !findTrust(topHost(), s.allowlist, Date.now());
 }
 
+// ---------------------------------------------------------------- sign-in address with a code ("ConsentFix"), every frame
+
+function localCodeModel(): WarningModel | null {
+  const brand = local('brand');
+  const title = local('codepaste_title');
+  if (!brand || !title) return null;
+  return {
+    kind: 'code-paste',
+    layout: 'dialog',
+    module: 'authFlow',
+    level: 'high',
+    levelLabel: local('level_unknown'),
+    lang: local('ui_lang') || 'en',
+    dir: local('ui_dir') === 'rtl' ? 'rtl' : 'ltr',
+    brand,
+    title,
+    lead: [local('codepaste_lead', { site: topHost() }), local('codepaste_never')],
+    sections: [],
+    buttons: [
+      { id: 'cancel', label: local('codepaste_cancel'), style: 'primary' },
+      { id: 'anyway', label: local('codepaste_anyway'), style: 'hold' },
+    ],
+    friction: { hint: local('hold_hint'), typeLabel: local('type_label', { word: local('confirm_word') }), word: local('confirm_word'), covered: local('covered_warning') },
+    ruleIds: ['auth.code-paste'],
+  };
+}
+
+/**
+ * Pasting or dropping the address of a finished sign-in (with its one-time code) into a website:
+ * hold it back and ask first. Only a program on this computer (a localhost page) should get it.
+ * The service worker decides (module switch, trusted sites) and words the warning.
+ */
+function codePasteBlocks(e: Event, text: string, saved: SavedTarget | null): boolean {
+  if (!isSignInCodeLink(text) || isLoopbackHost(topHost()) || isLoopbackHost(location.hostname)) return false;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const target = saved ?? saveTarget(doc);
+  const put = (): void => {
+    insertText(doc, target, text, (ev) => ownEvents.add(ev));
+  };
+  void ask<CodePasteReply>({ type: 'check-code-paste', text }, 3000).then((reply) => {
+    if (reply && reply.action === 'allow') return put();
+    const model = (reply ? parseModel(reply.model) : null) ?? localCodeModel();
+    // The extension can no longer explain anything (it was updated or removed): do not swallow the paste.
+    if (!model) return put();
+    ui.modal(model, (id, h) => {
+      h.close();
+      if (id === 'anyway') {
+        put();
+        report('authFlow', 'proceeded', model);
+      } else {
+        report('authFlow', 'cancelled', model);
+      }
+    });
+  });
+  return true;
+}
+
+function onDrop(e: Event): void {
+  if (ownEvents.has(e) || !e.isTrusted || ui.owns(e) || !stillAlive()) return;
+  let text = '';
+  try {
+    const data = (e as DragEvent).dataTransfer;
+    const uri = (data?.getData('text/uri-list') ?? '').split(/\r?\n/).find((line) => line !== '' && !line.startsWith('#')) ?? '';
+    text = uri || (data?.getData('text/plain') ?? '');
+  } catch {
+    return;
+  }
+  if (!isSignInCodeLink(text)) return;
+  // A "Paste anyway" puts the address where it was dropped.
+  const field = eventField(e);
+  if (field instanceof HTMLElement) {
+    try {
+      field.focus({ preventScroll: true });
+    } catch {
+      // not focusable
+    }
+  }
+  codePasteBlocks(e, text, null);
+}
+
 function onPaste(e: Event): void {
   if (ownEvents.has(e) || !e.isTrusted || ui.owns(e) || !stillAlive()) return;
   if (loginBlocks(e)) return;
+  let pasted = '';
+  try {
+    pasted = (e as ClipboardEvent).clipboardData?.getData('text/plain') ?? '';
+  } catch {
+    pasted = '';
+  }
+  if (codePasteBlocks(e, pasted, null)) return;
   if (!aiActive()) return;
   let text = '';
   try {
@@ -640,6 +730,83 @@ function scanForPassword(): void {
   } catch {
     // ignore
   }
+}
+
+// ---------------------------------------------------------------- fake sign-in pop-up drawn in the page (top frame)
+
+let windowShown = false;
+let windowScans = 0;
+let windowTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Short texts in a layer: leaf elements and read-only fields (a fake address bar can be either). */
+function layerTexts(layer: Element, below: DOMRect): string[] {
+  const out: string[] = [];
+  const walker = doc.createTreeWalker(layer, NodeFilter.SHOW_ELEMENT);
+  let count = 0;
+  for (let node = walker.nextNode(); node && count < 600; node = walker.nextNode(), count++) {
+    const el = node as Element;
+    const isField = el instanceof HTMLInputElement && el.type !== 'password' && (el.readOnly || el.disabled);
+    if (!isField && el.childElementCount > 0) continue;
+    // The address bar sits just above the sign-in frame or form, across the same columns.
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0 || r.bottom > below.top + 8 || r.bottom < below.top - 420 || r.right < below.left || r.left > below.right) continue;
+    const text = isField ? el.value : (el.textContent ?? '');
+    if (text.length <= 300) out.push(text);
+  }
+  return out;
+}
+
+/** The sign-in site a box drawn over the page pretends to be, or null. */
+function findFakeWindow(): string | null {
+  const targets = doc.querySelectorAll('iframe, input[type="password" i]');
+  for (let i = 0; i < targets.length && i < 20; i++) {
+    const target = targets[i];
+    if (!target) continue;
+    const rect = target.getBoundingClientRect();
+    if (rect.width < 120 || rect.height < 20) continue;
+    // The nearest ancestor drawn on its own layer (fixed or absolute): the fake window or its backdrop.
+    let layer: Element | null = target.parentElement;
+    for (let depth = 0; layer && depth < 15; depth++, layer = layer.parentElement) {
+      const position = w.getComputedStyle(layer).position;
+      if (position === 'fixed' || position === 'absolute') break;
+    }
+    if (!layer) continue;
+    const host = fakeWindowHost(layerTexts(layer, rect), location.hostname);
+    if (host) return host;
+  }
+  return null;
+}
+
+function scanForWindow(): void {
+  windowTimer = undefined;
+  if (!__TOP_FRAME__ || windowShown || windowScans >= 40 || !stillAlive()) return;
+  windowScans++;
+  let shown: string | null = null;
+  try {
+    shown = findFakeWindow();
+  } catch {
+    return;
+  }
+  if (!shown) return;
+  windowShown = true;
+  void ask<WindowReply>({ type: 'check-window', shown }, PASSIVE_TIMEOUT_MS).then((reply) => {
+    const model = reply ? parseModel(reply.model) : null;
+    if (!reply || reply.ui !== 'modal' || !model) return;
+    ui.modal(model, (id, h) => {
+      if (id === 'leave') {
+        leave();
+      } else if (id === 'stay') {
+        h.close();
+        report('lookalike', 'proceeded', model);
+      }
+    });
+  });
+}
+
+/** Look again a little later: fake windows usually appear when a "Sign in with ..." button is pressed. */
+function scheduleWindowScan(delay = 600): void {
+  if (!__TOP_FRAME__ || windowShown || windowScans >= 40 || windowTimer !== undefined) return;
+  windowTimer = setTimeout(scanForWindow, delay);
 }
 
 // ---------------------------------------------------------------- device-code / app-approval pages, platform lures (top frame)
@@ -796,7 +963,10 @@ function onKeyDown(e: Event): void {
 function onTrusted(e: Event): void {
   if (!e.isTrusted || ui.owns(e)) return;
   if (e.type === 'contextmenu') lastMenu = Date.now();
-  else if (e.type === 'pointerdown') poke();
+  else if (e.type === 'pointerdown') {
+    poke();
+    scheduleWindowScan();
+  }
   else loginBlocks(e);
 }
 
@@ -809,6 +979,7 @@ function attach(): void {
   w.addEventListener('copy', onCopyBubble, false);
   w.addEventListener('cut', onCopyBubble, false);
   w.addEventListener('paste', onPaste, true);
+  w.addEventListener('drop', onDrop, true);
   w.addEventListener('keydown', onKeyDown, true);
   for (const type of ['pointerdown', 'contextmenu']) w.addEventListener(type, onTrusted, true);
   if (__TOP_FRAME__) {
@@ -832,9 +1003,11 @@ if (__TOP_FRAME__) {
   checkAuth();
   const start = (): void => {
     scanForPassword();
+    scheduleWindowScan(1200);
     if (doc.documentElement) {
       new MutationObserver(() => {
         if (scanTimer === undefined) scanTimer = setTimeout(scanForPassword, 700);
+        scheduleWindowScan(900);
       }).observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['type'] });
     }
     for (const delay of [900, 4000, 10_000]) setTimeout(checkLure, delay);

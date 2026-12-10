@@ -1,0 +1,16 @@
+// SafetyCatch test page script for the "ConsentFix" paste guard. It copies text the way a
+// person would (a click, then the browser's copy), so the later paste is a real one.
+(() => {
+  const status = document.getElementById('status');
+  const copy = (text) => {
+    const t = document.createElement('textarea');
+    t.value = text;
+    document.body.append(t);
+    t.select();
+    const ok = document.execCommand('copy');
+    t.remove();
+    status.textContent = ok ? 'copied' : 'copy failed';
+  };
+  document.getElementById('copy-code').addEventListener('click', () => copy('http://localhost:8400/?code=0.AXwAexample-test-code-1234567890&state=test'));
+  document.getElementById('copy-plain').addEventListener('click', () => copy('https://example.com/settings'));
+})();

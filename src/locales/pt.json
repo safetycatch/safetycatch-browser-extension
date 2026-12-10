@@ -97,8 +97,8 @@
   "mod_aiPaste": "Verificação de segredos ao colar em chats de IA",
   "mod_downloads": "Aviso de download arriscado",
   "mod_pasteGuard_desc": "Impede que páginas da web coloquem comandos perigosos na sua área de transferência (CAPTCHA falso e páginas de erro falsas).",
-  "mod_authFlow_desc": "Explica páginas de código de dispositivo e de aprovação de apps, e avisa quando você chegou a elas por um e-mail ou outro site.",
-  "mod_lookalike_desc": "Avisa antes de você digitar uma senha em uma página que imita uma marca conhecida.",
+  "mod_authFlow_desc": "Explica páginas de código de dispositivo e de aprovação de apps, avisa quando você chegou a elas por um e-mail ou outro site, e impede que você cole em um site um endereço de login com código.",
+  "mod_lookalike_desc": "Avisa antes de você digitar uma senha em uma página que imita uma marca conhecida, e quando uma página desenha uma janela de login falsa.",
   "mod_platformLure_desc": "Em chats de IA compartilhados, criadores de sites e serviços parecidos, lembra que a página foi escrita por uma pessoa desconhecida.",
   "mod_aiPaste_desc": "Antes de um texto entrar em um chat de IA, procura senhas, chaves e números de cartão ou de documento e oferece ocultá-los.",
   "mod_downloads_desc": "Pausa downloads que parecem disfarçados ou perigosos e pergunta a você primeiro.",
@@ -183,5 +183,16 @@
   "audit_r_history": "Pode ler seu histórico de navegação.",
   "audit_r_dev": "Foi carregada manualmente no modo de desenvolvedor.",
   "audit_r_admin": "Foi instalada pela sua organização.",
-  "opt_version": "Versão {version}, mecanismo de detecção {engine}"
+  "opt_version": "Versão {version}, mecanismo de detecção {engine}",
+  "window_title": "Esta janela de login é falsa",
+  "window_lead": "Esta página ({site}) desenhou uma caixa que parece uma janela de login de {shown}, com uma barra de endereço que é só uma imagem. Janelas de login de verdade são abertas pelo seu navegador, não desenhadas por uma página.",
+  "window_never": "Se você digitar sua senha nela, ela vai para esta página, não para {shown}.",
+  "window_do_drag": "Confira: uma janela de verdade pode ser arrastada para fora do navegador e o endereço dela pode ser selecionado. Esta não consegue sair da página.",
+  "window_do_direct": "Para entrar, feche esta página e abra {shown} você mesmo, ou use o app dele.",
+  "codepaste_title": "Não cole este endereço de login",
+  "codepaste_lead": "Você está colando o endereço que o navegador mostrou depois que você entrou. Ele contém um código de uso único da sua conta. Se você colar em {site}, esse site pode entrar como você, sem sua senha.",
+  "codepaste_never": "Sites de verdade nunca pedem para copiar este endereço e colar de volta. Esse truque se chama \"ConsentFix\".",
+  "codepaste_do": "Feche esta página. Se você já colou, encerre todas as sessões dessa conta e troque a senha.",
+  "codepaste_cancel": "Não colar",
+  "codepaste_anyway": "Segure para colar mesmo assim"
 }

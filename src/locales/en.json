@@ -96,8 +96,8 @@
   "mod_aiPaste": "Secrets check when pasting into AI chats",
   "mod_downloads": "Risky download warning",
   "mod_pasteGuard_desc": "Stops web pages from putting dangerous commands on your clipboard (fake CAPTCHA and fake error pages).",
-  "mod_authFlow_desc": "Explains device-code pages and app-approval pages, and warns when you reached them from an email or another site.",
-  "mod_lookalike_desc": "Warns before you type a password on a page that imitates a well-known brand.",
+  "mod_authFlow_desc": "Explains device-code pages and app-approval pages, warns when you reached them from an email or another site, and stops you pasting a sign-in address with a code into a website.",
+  "mod_lookalike_desc": "Warns before you type a password on a page that imitates a well-known brand, and when a page draws a fake sign-in window.",
   "mod_platformLure_desc": "On shared AI chats, site builders and similar services, reminds you that the page was written by an unknown person.",
   "mod_aiPaste_desc": "Before text goes into an AI chat, checks it for passwords, keys, card and ID numbers and offers to hide them.",
   "mod_downloads_desc": "Pauses downloads that look disguised or dangerous and asks you first.",
@@ -182,5 +182,16 @@
   "audit_r_history": "It can read your browsing history.",
   "audit_r_dev": "It was loaded by hand in developer mode.",
   "audit_r_admin": "It was installed by your organisation.",
-  "opt_version": "Version {version}, detection engine {engine}"
+  "opt_version": "Version {version}, detection engine {engine}",
+  "window_title": "This sign-in window is fake",
+  "window_lead": "This page ({site}) has drawn a box that looks like a {shown} sign-in window, with an address bar that is only a picture. Real sign-in windows are opened by your browser, not drawn by a page.",
+  "window_never": "If you type your password in it, it goes to this page, not to {shown}.",
+  "window_do_drag": "Check: a real sign-in window can be dragged outside the browser and its address can be selected. This one cannot leave the page.",
+  "window_do_direct": "To sign in, close this page and open {shown} yourself, or use its app.",
+  "codepaste_title": "Do not paste this sign-in address",
+  "codepaste_lead": "You are pasting the address your browser showed after you signed in. It holds a one-time code to your account. If you paste it into {site}, that site can sign in as you, without your password.",
+  "codepaste_never": "Real sites never ask you to copy this address and paste it back. This trick is called \"ConsentFix\".",
+  "codepaste_do": "Close this page. If you already pasted it, sign out of all sessions of that account and change its password.",
+  "codepaste_cancel": "Do not paste",
+  "codepaste_anyway": "Hold to paste anyway"
 }

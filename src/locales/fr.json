@@ -97,8 +97,8 @@
   "mod_aiPaste": "Vérification des secrets collés dans les discussions avec une IA",
   "mod_downloads": "Avertissement sur les téléchargements risqués",
   "mod_pasteGuard_desc": "Empêche les pages web de placer des commandes dangereuses dans votre presse-papiers (faux CAPTCHA et fausses pages d'erreur).",
-  "mod_authFlow_desc": "Explique les pages de code d'appareil et d'approbation d'applis, et avertit si vous y êtes arrivé depuis un e-mail ou un autre site.",
-  "mod_lookalike_desc": "Avertit avant que vous tapiez un mot de passe sur une page qui imite une marque connue.",
+  "mod_authFlow_desc": "Explique les pages de code d'appareil et d'approbation d'applis, avertit si vous y êtes arrivé depuis un e-mail ou un autre site, et empêche de coller dans un site une adresse de connexion contenant un code.",
+  "mod_lookalike_desc": "Avertit avant que vous tapiez un mot de passe sur une page qui imite une marque connue, et quand une page dessine une fausse fenêtre de connexion.",
   "mod_platformLure_desc": "Sur les discussions d'IA partagées, les créateurs de sites et services similaires, rappelle que la page a été écrite par une personne inconnue.",
   "mod_aiPaste_desc": "Avant qu'un texte parte dans une discussion avec une IA, y cherche mots de passe, clés, numéros de carte et de pièce d'identité, et propose de les masquer.",
   "mod_downloads_desc": "Met en pause les téléchargements qui semblent déguisés ou dangereux et vous demande d'abord.",
@@ -183,5 +183,16 @@
   "audit_r_history": "Elle peut lire votre historique de navigation.",
   "audit_r_dev": "Elle a été chargée à la main en mode développeur.",
   "audit_r_admin": "Elle a été installée par votre organisation.",
-  "opt_version": "Version {version}, moteur de détection {engine}"
+  "opt_version": "Version {version}, moteur de détection {engine}",
+  "window_title": "Cette fenêtre de connexion est fausse",
+  "window_lead": "Cette page ({site}) a dessiné un cadre qui ressemble à une fenêtre de connexion {shown}, avec une barre d'adresse qui n'est qu'une image. Les vraies fenêtres de connexion sont ouvertes par votre navigateur, pas dessinées par une page.",
+  "window_never": "Si vous y tapez votre mot de passe, il part vers cette page, pas vers {shown}.",
+  "window_do_drag": "Vérifiez : une vraie fenêtre peut être déplacée hors du navigateur et son adresse peut être sélectionnée. Celle-ci ne peut pas sortir de la page.",
+  "window_do_direct": "Pour vous connecter, fermez cette page et ouvrez {shown} vous-même, ou utilisez son appli.",
+  "codepaste_title": "Ne collez pas cette adresse de connexion",
+  "codepaste_lead": "Vous collez l'adresse affichée par votre navigateur après votre connexion. Elle contient un code à usage unique pour votre compte. Si vous la collez dans {site}, ce site peut se connecter à votre place, sans votre mot de passe.",
+  "codepaste_never": "Les vrais sites ne demandent jamais de copier cette adresse et de la recoller. Cette ruse s'appelle « ConsentFix ».",
+  "codepaste_do": "Fermez cette page. Si vous l'avez déjà collée, déconnectez toutes les sessions de ce compte et changez son mot de passe.",
+  "codepaste_cancel": "Ne pas coller",
+  "codepaste_anyway": "Maintenir pour coller quand même"
 }

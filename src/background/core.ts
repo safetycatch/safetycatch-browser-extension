@@ -23,8 +23,10 @@ import type { ModuleId } from '../shared/modules.ts';
 import * as nav from '../shared/navchain.ts';
 import { isPlatformHint } from '../shared/platform-hints.ts';
 import { looksRunnable } from '../shared/prefilter.ts';
+import { fakeWindowHost } from '../shared/drawn-window.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
-import type { AskPush, AuthReply, ClipboardReply, ContentRequest, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply } from '../shared/protocol.ts';
+import { isLoopbackHost, isSignInCodeLink } from '../shared/signin-code.ts';
+import type { AskPush, AuthReply, ClipboardReply, ContentRequest, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply, WindowReply, CodePasteReply } from '../shared/protocol.ts';
 import { importSettings, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { hostOf, isHttpUrl, originPath } from '../shared/sites.ts';
 import * as models from './models.ts';
@@ -432,6 +434,32 @@ export function createCore(deps: CoreDeps) {
     return { ui: 'banner', model };
   }
 
+  async function checkWindow(req: Extract<ContentRequest, { type: 'check-window' }>, sender: Sender): Promise<WindowReply> {
+    const settings = await getSettings();
+    const url = sender.tabUrl;
+    if (!settings.modules.lookalike || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, url)) return { ui: 'none' };
+    // Checked again here: the shown address must be a known sign-in site that is not this page's site.
+    const host = hostOf(url) ?? '';
+    const shown = fakeWindowHost([req.shown], host);
+    if (!shown) return { ui: 'none' };
+    const c = await context();
+    const model = models.fakeWindowModel(c, shown, host);
+    void record(url, 'lookalike', model.level, model.ruleIds, 'warned');
+    return { ui: 'modal', model };
+  }
+
+  async function checkCodePaste(req: Extract<ContentRequest, { type: 'check-code-paste' }>, sender: Sender): Promise<CodePasteReply> {
+    const settings = await getSettings();
+    const url = sender.tabUrl;
+    if (!settings.modules.authFlow || !isHttpUrl(url) || isTrusted(settings, url)) return { action: 'allow' };
+    const host = hostOf(url) ?? '';
+    if (!isSignInCodeLink(req.text) || isLoopbackHost(host)) return { action: 'allow' };
+    const c = await context();
+    const model = models.codePasteModel(c, host);
+    void record(url, 'authFlow', model.level, model.ruleIds, 'warned');
+    return { action: 'prompt', model };
+  }
+
   async function checkSecrets(req: Extract<ContentRequest, { type: 'check-secrets' }>, sender: Sender): Promise<SecretsReply> {
     const settings = await getSettings();
     if (!settings.modules.aiPaste || isTrusted(settings, sender.tabUrl)) return { action: 'allow' };
@@ -461,6 +489,10 @@ export function createCore(deps: CoreDeps) {
         return checkSupport(req, sender);
       case 'check-push':
         return checkPush(req, sender);
+      case 'check-window':
+        return checkWindow(req, sender);
+      case 'check-code-paste':
+        return checkCodePaste(req, sender);
       case 'check-secrets':
         return checkSecrets(req, sender);
       case 'report':

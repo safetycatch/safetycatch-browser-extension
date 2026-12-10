@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+Two sign-in tricks that need no malware and get past two-factor checks.
+
+### Added
+
+- **Fake sign-in window ("browser in the browser")**, part of the look-alike sign-in warning. Some pages draw a fake sign-in pop-up inside themselves, with a title bar, a padlock and an address bar that is only text ("https://accounts.google.com/..."), around their own sign-in form. The extension now looks for a box drawn over the page (fixed or absolute position) that holds a frame or a password field, with an address-only text of a well-known sign-in site (Google, Microsoft, Apple, Facebook, Steam, Discord, GitHub, X, PayPal, LinkedIn, Yahoo, Atlassian, Okta, OpenAI, Binance, Coinbase) just above it, on a page of another site. It then shows a full-page warning: "This sign-in window is fake", with how to tell (a real window can be dragged outside the browser) and what to do. The service worker checks the address again before warning.
+  - It looks when the page loads, when the page changes and shortly after each click (fake windows usually open on a "Sign in with …" button), at most 40 times per page.
+  - A page of the same site (for example a Google page that shows accounts.google.com) and text that mentions an address in a sentence are left alone. Fake windows drawn as one picture, inside a closed shadow root, or with an address bar that is not directly above the form are not seen.
+- **Pasting a sign-in address back into a website ("ConsentFix")**, part of the device-code and app-approval warnings. A page has you sign in to a real app whose sign-in ends on a "localhost" address, then asks you to copy that address from the address bar and paste or drag it into the page. The address holds a one-time code, and with it the page signs in as you. Pasting or dropping a localhost (or Microsoft "nativeclient") address that carries a `code`, `access_token` or `id_token` into a website is now held back with a dialog: "Do not paste this sign-in address". "Do not paste" is the default; pasting anyway needs a press and hold. On localhost pages (a program on your own computer) nothing changes. The smoke test covers the top frame; frames use the same path as the AI-chat paste guard.
+- Both in all eight languages. Five new smoke checks, 46 in all (pages written for the tests; no phishing kit code is used).
+
+### Changed
+
+- The descriptions of the look-alike and the device-code protections in the popup and settings mention the new checks.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added
