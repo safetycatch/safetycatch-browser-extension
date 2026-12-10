@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-10
+
+### Changed
+
+- Built with detection engine 0.1.23. On publish-anything platforms (shared AI chats, site builders and the like, where the extension already reads page text), a page that offers a game cheat, free game currency or a "fix" and walks you through switching on Developer mode and loading an extension from a file is now rated high, so it gets the strong warning; Check Point reported such pages on 4 December 2026 installing cookie-stealing extensions. The same steps in a developer's install guide stay quiet. The page's level also counts when the paste guard decides about text copied from that page. A copied command that downloads a file into an AI coding agent's settings is now high, so the paste guard blocks it.
+
 ## [0.2.2] - 2026-12-10
 
 ### Changed
