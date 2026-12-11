@@ -49,6 +49,8 @@ const LIMIT_MS = 240_000;
 const DEVICE_HOSTS = ['aka.ms', 'microsoft.com'];
 /** A stand-in website that is not localhost, for the "ConsentFix" paste guard (which stays quiet on localhost). */
 const PASTE_HOST = 'free-tools.example';
+/** Port of the local test-page server, once it runs: the ConsentFix page is treated as a secure site, so it has the clipboard API. */
+let pagesPort = 0;
 const PLATFORM_HOSTS = ['safetycatch-test.weebly.com', 'safetycatch-test.wixsite.com', 'safetycatch-test.blogspot.com'];
 
 function browsers(): string[] {
@@ -368,6 +370,7 @@ async function launch(browser: string, withExtension: boolean): Promise<Launched
     '--disable-sync',
     '--disable-default-apps',
     '--window-size=1280,900',
+    ...(pagesPort > 0 ? [`--unsafely-treat-insecure-origin-as-secure=http://${PASTE_HOST}:${pagesPort}`] : []),
     `--host-resolver-rules=${[...maps, 'MAP * ~NOTFOUND', 'EXCLUDE localhost', 'EXCLUDE 127.0.0.1'].join(', ')}`,
   ];
   const sideLoad = ['--load-extension=' + extensionDir, '--disable-features=DisableLoadExtensionCommandLineSwitch'];
@@ -517,6 +520,7 @@ async function main(): Promise<void> {
   if (removed > 0) console.log(`Removed ${removed} leftover smoke-test folder(s) from an earlier run.`);
   const pages = await startPages(0);
   const port = pages.port;
+  pagesPort = port;
   const site = `http://localhost:${port}`;
   const results: string[] = [];
   let failed = 0;
@@ -870,6 +874,27 @@ async function main(): Promise<void> {
       await tab.paste();
       await sleep(600);
       check('ConsentFix: an ordinary address pastes normally, no dialog', (await tab.ev<string>('document.getElementById("area").value')) === 'https://example.com/settings' && (await noUi()));
+
+      // 0.8: the page reads the clipboard itself (navigator.clipboard.readText), so there is no paste to hold back
+      const origin = `http://${PASTE_HOST}:${port}`;
+      const grant = await cdp.send('Browser.grantPermissions', { origin, permissions: ['clipboardReadWrite'] }).then(() => '', (e: unknown) => String(e instanceof Error ? e.message : JSON.stringify(e)));
+      const granted = grant === '';
+      if (!granted) {
+        results.push(`SKIP  sign-in address read: the browser would not grant clipboard reading to the test page (${grant.slice(0, 120)})`);
+        return;
+      }
+      const readOut = (): Promise<string> => tab.ev<string>('document.getElementById("read-out").textContent');
+      await tab.click('#copy-plain');
+      await tab.click('#read-clip');
+      await sleep(800);
+      check('ConsentFix: a page reading an ordinary address from the clipboard gets it, no dialog', (await readOut()) === 'read:https://example.com/settings' && (await noUi()), await readOut());
+      await tab.click('#copy-code');
+      await tab.click('#read-clip');
+      const read = await tab.waitUi((v) => v.modalText.includes('Do not let this page read your sign-in address'), 'the clipboard-read warning');
+      check('ConsentFix: a page reading a sign-in address from the clipboard is stopped and explained', read.modalText.includes(PASTE_HOST) && read.modalText.includes('ConsentFix'), read.modalText.slice(0, 240));
+      await tab.press('Do not let it read');
+      await sleep(400);
+      check('ConsentFix: "Do not let it read" gives the page an empty clipboard', (await readOut()) === 'read:' && (await noUi()), await readOut());
     });
 
     await group('fake click-Allow prompt', async () => {

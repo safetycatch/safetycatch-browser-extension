@@ -450,6 +450,9 @@ function onUp(m: UpMessage): void {
     case 'n':
       checkPush();
       return;
+    case 'r':
+      readGate(m);
+      return;
     default:
       return;
   }
@@ -556,6 +559,29 @@ function codePasteBlocks(e: Event, text: string, saved: SavedTarget | null): boo
     });
   });
   return true;
+}
+
+/**
+ * 0.8: the page reads the clipboard itself and it holds a finished sign-in address (ConsentFix without a paste).
+ * Ordinary text is let through at once; the service worker words the warning and the page gets nothing on "no".
+ */
+function readGate(m: UpMessage): void {
+  if (!alive || !isSignInCodeLink(m.text) || isLoopbackHost(topHost()) || isLoopbackHost(location.hostname)) {
+    channel?.reply(m.id, true);
+    return;
+  }
+  void ask<CodePasteReply>({ type: 'check-code-paste', text: m.text, read: true }, 3000).then((reply) => {
+    if (reply && reply.action === 'allow') return channel?.reply(m.id, true);
+    const model = (reply ? parseModel(reply.model) : null) ?? localCodeModel();
+    // Without a model nothing can be explained: refuse quietly (the page gets an empty clipboard).
+    if (!model) return channel?.reply(m.id, false);
+    ui.modal(model, (id, h) => {
+      h.close();
+      const ok = id === 'anyway';
+      channel?.reply(m.id, ok);
+      report('authFlow', ok ? 'proceeded' : 'cancelled', model);
+    });
+  });
 }
 
 function onDrop(e: Event): void {

@@ -28,6 +28,8 @@ import { DOWN_PREFIX, HELLO_ISO, HELLO_MAIN, TOKEN_CHARS, UP_PREFIX } from '../s
 export const RETRY_MS = 150;
 /** After this many retries without an answer (about 6 seconds) the write is refused. */
 export const MAX_TRIES = 40;
+/** A clipboard read may wait for the person to answer a warning: about 90 seconds, then it gets nothing. */
+export const MAX_READ_TRIES = 600;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -167,7 +169,7 @@ export function installHooks(w: Any): void {
    * Ask the content script before running `run` (the real clipboard write).
    * The answer usually arrives during `send`, in which case nothing is delayed.
    */
-  const gate = (kind: string, text: string, run: () => Any): Any => {
+  const gate = (kind: string, text: string, run: () => Any, maxTries: number = MAX_TRIES): Any => {
     if (passive || up === '') return run();
     const id = ++seq;
     let state = 0; // 0 waiting, 1 allowed, 2 refused
@@ -194,7 +196,7 @@ export function installHooks(w: Any): void {
       let tries = 0;
       const tick = (): void => {
         if (state !== 0) return;
-        if (++tries > MAX_TRIES) {
+        if (++tries > maxTries) {
           const settle = pending[id];
           if (settle) settle(false); // nobody answered: refuse rather than guess
           return;
@@ -223,6 +225,25 @@ export function installHooks(w: Any): void {
         return gate('w', text, () => apply(orig, self, [text]));
       },
     }).writeText;
+
+  /**
+   * 0.8: a page reading the clipboard itself (navigator.clipboard.readText) after the browser's own permission
+   * prompt, so that no paste event happens: ConsentFix pages can take the sign-in address this way. The content
+   * script lets ordinary text through at once; for a sign-in address it asks the person, and the page gets "" on no.
+   */
+  const makeReadText = (orig: Any): Any =>
+    ({
+      readText(this: Any): Any {
+        const self = this;
+        const read = apply(orig, self, arguments as Any);
+        if (passive || up === '') return read;
+        return then(read, (value: Any) => {
+          if (typeof value !== 'string' || value === '') return value;
+          // gate answers with the value itself when the content script replied at once, else with a promise
+          return then(apply(promiseResolve, PromiseCtor, [gate('r', value, () => value, MAX_READ_TRIES)]), (v: Any) => (v === undefined ? '' : v));
+        });
+      },
+    }).readText;
 
   const makeWrite = (orig: Any): Any =>
     ({
@@ -453,6 +474,7 @@ export function installHooks(w: Any): void {
     const own = r === w;
     hook(clipProto, 'writeText', makeWriteText, own);
     hook(clipProto, 'write', makeWrite, own);
+    hook(clipProto, 'readText', makeReadText, own);
     hook(key.prototype, 'execCommand', makeExec, own);
     hook(r.DataTransfer && r.DataTransfer.prototype, 'setData', makeSetData, own);
     hook(r.Notification, 'requestPermission', (orig) => makePermission(orig, 'requestPermission'), own);

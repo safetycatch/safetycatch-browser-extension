@@ -39,7 +39,7 @@ export type ContentRequest =
   /** A box drawn on the page shows this sign-in site's address as text (a fake pop-up window?). */
   | { type: 'check-window'; shown: string }
   /** The person is pasting or dropping a sign-in address that carries a code ("ConsentFix"). */
-  | { type: 'check-code-paste'; text: string }
+  | { type: 'check-code-paste'; text: string; read?: boolean }
   | { type: 'check-secrets'; text: string }
   | { type: 'report'; module: ModuleId; action: HistoryAction; level: RiskLevel; ruleIds: string[] }
   | { type: 'ack'; scope: AckScope }
@@ -166,7 +166,7 @@ export function parseContentRequest(raw: unknown): ContentRequest | null {
       return { type: 'check-window', shown: clip(r['shown'], 300) };
     case 'check-code-paste':
       if (typeof r['text'] !== 'string') return null;
-      return { type: 'check-code-paste', text: clip(r['text'], 9000) };
+      return r['read'] === true ? { type: 'check-code-paste', text: clip(r['text'], 9000), read: true } : { type: 'check-code-paste', text: clip(r['text'], 9000) };
     case 'check-secrets':
       if (typeof r['text'] !== 'string') return null;
       return { type: 'check-secrets', text: clip(r['text'], LIMITS.text) };

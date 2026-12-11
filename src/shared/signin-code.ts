@@ -19,10 +19,12 @@ export function isLoopbackHost(host: string): boolean {
 
 /**
  * Sign-in results that are meant for an app on your own computer: a loopback address, or the
- * Microsoft "native client" page, with an authorisation code or token in it.
+ * Microsoft "native client" page, with an authorisation code or token in it. 0.8: also the VS Code
+ * redirect pages that show the code for the person to copy (Volexity, April 2025: Microsoft 365
+ * OAuth phishing that ends on insiders.vscode.dev/redirect or vscode-redirect.azurewebsites.net).
  */
 const CODE_LINK =
-  /^https?:\/\/(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d{1,5})?\/\S*?[?&#](?:code|access_token|id_token)=[^&#\s]{8,}|^https:\/\/login\.microsoftonline\.com\/[^/\s]+\/oauth2\/nativeclient\S*?[?&#]code=[^&#\s]{8,}/i;
+  /^https?:\/\/(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d{1,5})?\/\S*?[?&#](?:code|access_token|id_token)=[^&#\s]{8,}|^https:\/\/login\.microsoftonline\.com\/[^/\s]+\/oauth2\/nativeclient\S*?[?&#]code=[^&#\s]{8,}|^https:\/\/(?:insiders\.vscode\.dev\/redirect|vscode\.dev\/redirect|vscode-redirect\.azurewebsites\.net\/)\S*?[?&#]code=[^&#\s]{8,}/i;
 
 /** True when the text is (only) a sign-in address that carries a code for a local app. */
 export function isSignInCodeLink(text: string): boolean {

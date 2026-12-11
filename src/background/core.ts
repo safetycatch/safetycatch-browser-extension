@@ -497,7 +497,7 @@ export function createCore(deps: CoreDeps) {
     const host = hostOf(url) ?? '';
     if (!isSignInCodeLink(req.text) || isLoopbackHost(host)) return { action: 'allow' };
     const c = await context();
-    const model = models.codePasteModel(c, host);
+    const model = models.codePasteModel(c, host, req.read === true);
     void record(url, 'authFlow', model.level, model.ruleIds, 'warned');
     return { action: 'prompt', model };
   }

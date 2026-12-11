@@ -4,8 +4,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
+ConsentFix: a page can no longer quietly read a sign-in address back from the clipboard. From a code audit against 2025-2026 threat reports.
+
 ### Added
 
+- **Clipboard reads of sign-in addresses are checked.** The page hook now wraps `navigator.clipboard.readText()`. If the text read is a sign-in address carrying a one-time code, the person sees a warning ("Do not let this page read your sign-in address") with "Do not let it read" and a hold-to-continue "Hold to let it read". Refusing, or a check that cannot run, gives the page an empty string. Ordinary clipboard text and local development pages (localhost) are not affected. `clipboard.read()` is not covered yet (see [THREAT_MODEL.md](THREAT_MODEL.md)).
+- **VS Code sign-in redirects.** Sign-in code links on `vscode.dev/redirect`, `insiders.vscode.dev/redirect` and `vscode-redirect.azurewebsites.net` are now recognised, as used in the Microsoft 365 OAuth code phishing Volexity reported in April 2025.
+- 4 new interface strings in all eight languages (machine translations, like the rest).
+- 4 new unit tests (299) and 3 new real-browser checks (56): an ordinary clipboard read passes, a sign-in address read is warned, and "Do not let it read" gives the page an empty result.
+- The real-browser test run treats the local test site as a secure origin, so clipboard reading can be granted and tested.
+- Built with SafetyCatch engine 0.1.27 (native-script digits, dotted phone numbers, MSBuild and `tar` command rules, curly quotes in commands).
 - Store kit in `store/`: four 1280 x 800 screenshots (paste warning, code-sharing warning, the same with family safety on, the options page), the 440 x 280 promotional tile, a 1400 x 560 marquee and a 300 x 300 logo, with their source (`store/art.html`). [docs/STORE_LISTING.md](docs/STORE_LISTING.md) is complete: description with every protection, permission and policy justifications, and real homepage, support and privacy-policy addresses.
 - `pnpm run smoke -- --shots=<folder>` now captures at the store size (1280 x 800) in the light theme, and also the options page.
 - `pnpm run smoke -- --policy` (Windows, administrator terminal) tests browser-policy settings end to end through the registry and removes them again; without administrator rights it is skipped. See [docs/MANAGED.md](docs/MANAGED.md).

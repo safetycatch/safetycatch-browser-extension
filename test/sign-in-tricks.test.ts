@@ -30,6 +30,9 @@ const CODE_LINKS = [
   '  http://[::1]:8080/auth?code=abcdefghijklmnop  ',
   'https://login.microsoftonline.com/common/oauth2/nativeclient?code=0.AAAAexample123456789',
   'http://localhost/#access_token=eyJexample.token.value&token_type=Bearer',
+  // 0.8: VS Code redirect pages that show the code (Volexity, April 2025)
+  'https://insiders.vscode.dev/redirect?state=abc&code=1.AXwAexample-code-1234567890',
+  'https://vscode-redirect.azurewebsites.net/?state=abc&code=0.AXwAexample-code-1234567890',
 ];
 
 const NOT_CODE_LINKS = [
@@ -41,6 +44,8 @@ const NOT_CODE_LINKS = [
   'Open http://localhost:8400/?code=0.AXwAexample-code-1234567890 now',
   'curl http://localhost:8400/?code=0.AXwAexample-code-1234567890',
   'http://localhost.example.com/?code=abcdefghijklmnop',
+  'https://insiders.vscode.dev/redirect?state=abc',
+  'https://vscode.dev.example.com/redirect?code=abcdefghijklmnop',
 ];
 
 test('ConsentFix: a sign-in address with a code for a local app is recognised', () => {

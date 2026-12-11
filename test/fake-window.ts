@@ -92,6 +92,10 @@ export function makeFakeWindow(): FakeWindow {
       for (const item of items) written.push(item.peek());
       return Promise.resolve();
     }
+    /** The "real" clipboard holds the last text written. */
+    readText(): Promise<string> {
+      return Promise.resolve(written[written.length - 1] ?? '');
+    }
   }
   class Selection {
     readonly #text: string;

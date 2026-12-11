@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { createIsoChannel, type IsoChannel } from '../src/content/channel-iso.ts';
-import { installHooks, MAX_TRIES, RETRY_MS } from '../src/content/main-hooks.ts';
+import { installHooks, MAX_READ_TRIES, MAX_TRIES, RETRY_MS } from '../src/content/main-hooks.ts';
 import { decodeDown, decodeUp, DOWN_PREFIX, encodeDown, encodeUp, HELLO_ISO, HELLO_MAIN, isToken, makeToken, UP_PREFIX, type UpMessage } from '../src/shared/channel.ts';
 import { makeFakeWindow, type FakeWindow } from './fake-window.ts';
 
@@ -33,7 +33,7 @@ function rig(order: 'main-first' | 'iso-first' = 'main-first'): Rig {
   const start = (): IsoChannel =>
     createIsoChannel(fake.w, fill, (m) => {
       r.messages.push(m);
-      if (m.kind === 'w' || m.kind === 'W') {
+      if (m.kind === 'w' || m.kind === 'W' || m.kind === 'r') {
         const verdict = r.answer(m);
         if (verdict !== null) r.iso.reply(m.id, verdict);
       }
@@ -407,4 +407,48 @@ test('an answer the page world missed is delivered again', async () => {
   } finally {
     mock.timers.reset();
   }
+});
+
+// ---------------------------------------------------------------- 0.8: the page reads the clipboard itself
+
+test('readText: the content script sees what the page reads, and an allowed read returns the text', async () => {
+  const r = rig();
+  r.written.push('http://localhost:8400/?code=example-code-1234567890');
+  const text = await r.clipboard.readText();
+  assert.equal(text, 'http://localhost:8400/?code=example-code-1234567890');
+  const m = r.messages.find((x) => x.kind === 'r');
+  assert.equal(m?.text, text);
+});
+
+test('readText: a refused read gives the page an empty string, and the real clipboard is untouched', async () => {
+  const r = rig();
+  r.written.push('secret sign-in address');
+  r.answer = () => false;
+  assert.equal(await r.clipboard.readText(), '');
+  assert.deepEqual(r.written, ['secret sign-in address']);
+});
+
+test('readText: the read waits for the person, up to the longer read limit', async () => {
+  const r = rig();
+  r.written.push('waiting text');
+  r.answer = () => null;
+  let done = false;
+  const p = r.clipboard.readText().then((t: string) => {
+    done = true;
+    return t;
+  });
+  await tick();
+  assert.equal(done, false);
+  const m = r.messages.find((x) => x.kind === 'r');
+  assert.ok(m);
+  r.iso.reply(m.id, true);
+  assert.equal(await p, 'waiting text');
+  assert.ok(MAX_READ_TRIES * RETRY_MS >= 60_000, 'at least a minute to answer');
+  assert.ok(MAX_READ_TRIES > MAX_TRIES);
+});
+
+test('readText: an empty clipboard is not sent anywhere', async () => {
+  const r = rig();
+  assert.equal(await r.clipboard.readText(), '');
+  assert.equal(r.messages.some((x) => x.kind === 'r'), false);
 });

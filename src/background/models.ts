@@ -425,17 +425,18 @@ export function fakeWindowModel(c: ModelContext, shown: string, site: string): W
 }
 
 /** Pasting or dropping a sign-in address with a code into a website ("ConsentFix"). */
-export function codePasteModel(c: ModelContext, site: string): WarningModel {
+/** `read` (0.8): the page reads the clipboard itself instead of waiting for a paste. */
+export function codePasteModel(c: ModelContext, site: string, read = false): WarningModel {
   return {
     ...base(c, 'authFlow', 'high'),
     kind: 'code-paste',
     layout: 'dialog',
-    title: c.t('codepaste_title'),
-    lead: [c.t('codepaste_lead', { site }), c.t('codepaste_never')],
+    title: read ? c.t('codepaste_read_title') : c.t('codepaste_title'),
+    lead: [read ? c.t('codepaste_read_lead', { site }) : c.t('codepaste_lead', { site }), c.t('codepaste_never')],
     sections: sections({ title: c.t('what_to_do'), items: [c.t('codepaste_do')] }),
     buttons: [
-      { id: 'cancel', label: c.t('codepaste_cancel'), style: 'primary' },
-      { id: 'anyway', label: c.t('codepaste_anyway'), style: 'hold' },
+      { id: 'cancel', label: read ? c.t('codepaste_read_cancel') : c.t('codepaste_cancel'), style: 'primary' },
+      { id: 'anyway', label: read ? c.t('codepaste_read_anyway') : c.t('codepaste_anyway'), style: 'hold' },
     ],
     friction: friction(c),
     ruleIds: ['auth.code-paste'],
