@@ -16,7 +16,7 @@
 // choose a browser. Every host name except localhost is made unresolvable, so
 // the test cannot reach the internet.
 
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -32,6 +32,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const extensionDir = join(root, 'dist', 'chrome');
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const PERF = process.argv.includes('--perf');
+/**
+ * `--policy` (Windows, administrator terminal): set family-safety settings through the browser's
+ * policy registry (HKEY_LOCAL_MACHINE, as docs/MANAGED.md describes) for this test build's extension
+ * id only, check that the extension reads and locks them, then delete the key again. Without
+ * administrator rights Windows refuses the write and the group is skipped.
+ */
+const POLICY = process.argv.includes('--policy') && process.platform === 'win32';
 const VERBOSE = process.argv.includes('--verbose');
 /** `--shots=<folder>`: save a screenshot of each main warning there (for design review and store images). */
 const SHOTS = process.argv.find((a) => a.startsWith('--shots='))?.slice('--shots='.length) ?? '';
@@ -187,10 +194,16 @@ class Tab {
   async shot(name: string): Promise<void> {
     if (!SHOTS) return;
     mkdirSync(SHOTS, { recursive: true });
-    // A page that keeps the renderer busy can stall a capture: give up after 5 seconds, the checks matter more.
-    const got = (await Promise.race([this.send('Page.captureScreenshot', { format: 'png' }), sleep(5000).then(() => null)])) as { data: string } | null;
+    // Store size (1280 x 800) in the light theme; both are put back after the capture.
+    await this.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await this.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    await sleep(400);
+    // A page that keeps the renderer busy can stall a capture: give up after 15 seconds, the checks matter more.
+    const got = (await Promise.race([this.send('Page.captureScreenshot', { format: 'png' }), sleep(15000).then(() => null)])) as { data: string } | null;
+    await this.send('Emulation.clearDeviceMetricsOverride');
+    await this.send('Emulation.setEmulatedMedia', { features: [] });
     if (got) writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(got.data, 'base64'));
-    else console.log(`screenshot ${name}: the capture did not finish in 5 seconds`);
+    else console.log(`screenshot ${name}: the capture did not finish in 15 seconds`);
   }
 
   send(method: string, params: Json = {}): Promise<Json> {
@@ -528,10 +541,12 @@ async function main(): Promise<void> {
 
   let launched: Launched | null = null;
   let launchError = '';
+  let usedBrowser = '';
   for (const browser of found) {
     try {
       launched = await launch(browser, true);
       results.push(`INFO  browser: ${browser}`);
+      usedBrowser = browser;
       break;
     } catch (e) {
       launchError += `\n  ${browser}: ${(e as Error).message}`;
@@ -602,11 +617,11 @@ async function main(): Promise<void> {
       const command = await tab.ev<string>('window.testCommand()');
       await tab.click('#verify');
       const view = await tab.waitUi((v) => v.modalText.includes('secretly copied'), 'the paste warning');
-      await tab.shot('paste-warning');
       const clip = await readClipboard();
       check('fake CAPTCHA (clipboard API): clipboard is replaced by a harmless note', clip.startsWith(NOTE) && !clip.includes('Write-Output'), `clipboard: ${clip.slice(0, 120)}`);
       check('fake CAPTCHA: full-page warning explains what happened', view.modalText.includes('localhost') && view.modalText.includes('Real websites never ask'), view.modalText.slice(0, 200));
       check('fake CAPTCHA: the copied command is shown as text in the warning', view.modalText.includes("Write-Output 'SafetyCatch test"), view.modalText.slice(0, 400));
+      await tab.shot('paste-warning');
       check('fake CAPTCHA: the page was told the copy worked (no retry signal)', (await tab.ev<string>('document.getElementById("status").textContent')).includes('copied'));
       // A hostile page tries to dismiss the warning with synthetic events.
       await tab.ev(`(() => { const host = document.documentElement.lastElementChild; for (const type of ['click', 'pointerdown', 'pointerup', 'keydown']) host.dispatchEvent(new MouseEvent(type, { bubbles: true, composed: true, clientX: 300, clientY: 300 })); host.click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true; })()`);
@@ -917,6 +932,11 @@ async function main(): Promise<void> {
       const wall = await tab.waitUi((v) => v.modalText.includes('Do not type this code into WhatsApp'), 'the code-relay warning with family safety on');
       await tab.shot('family-warning');
       check('family safety: the options page saves a helper; the warning names them and offers no "continue anyway"', saved && wall.modalText.includes('Ask Sam (07700 900123) before you go on') && wall.modalText.includes('Family safety is on') && !wall.modalText.includes('Hold to stay') && wall.modalText.includes('Leave this page'), wall.modalText.slice(0, 300));
+      if (SHOTS) {
+        await tab.goto(`chrome-extension://${l.extensionId}/options.html`);
+        await tab.ev(`new Promise((done) => { const wait = () => document.getElementById('family-helper')?.value ? (document.getElementById('h-family').scrollIntoView(), done(true)) : setTimeout(wait, 50); wait(); })`);
+        await tab.shot('options-family');
+      }
       check('family safety: switched off again on the options page', await setFamily('', false));
     });
 
@@ -951,6 +971,63 @@ async function main(): Promise<void> {
       const keysOk = (parsed.history ?? []).every((e) => Object.keys(e).sort().join(',') === 'a,d,l,m,r,t');
       check('stored history holds only site, protection, level, rule ids, action and time', (parsed.history ?? []).length > 0 && keysOk && !stored.includes('Write-Output') && !stored.includes('ghp_') && !stored.includes('Invoice_2026'), stored.slice(0, 300));
     });
+
+    if (POLICY) {
+      await group('browser policy (Windows registry)', async () => {
+        const vendor = /msedge/i.test(usedBrowser) ? 'Microsoft\\Edge' : 'Google\\Chrome';
+        const root = `HKLM\\Software\\Policies\\${vendor}\\3rdparty\\extensions\\${l.extensionId}`;
+        let skipped = false;
+        const reg = (...args: string[]): { ok: boolean; text: string } => {
+          const r = spawnSync('reg', args, { encoding: 'utf8', windowsHide: true });
+          return { ok: r.status === 0, text: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() };
+        };
+        const readState = async (): Promise<{ locked: string[]; helper: string; strict: boolean }> => {
+          const raw = await tab.ev<string>(`chrome.runtime.sendMessage({ type: 'get-state', url: '' }).then((s) => JSON.stringify({ locked: s.locked, helper: s.settings.helper, strict: s.settings.strict }))`);
+          return JSON.parse(raw) as { locked: string[]; helper: string; strict: boolean };
+        };
+        const waitFor = async (ok: (s: { locked: string[]; helper: string; strict: boolean }) => boolean): Promise<{ locked: string[]; helper: string; strict: boolean }> => {
+          let state = await readState();
+          for (let i = 0; i < 60 && !ok(state); i++) {
+            await sleep(500);
+            state = await readState();
+          }
+          return state;
+        };
+        try {
+          const written = [
+            reg('add', `${root}\\policy`, '/v', 'helper', '/t', 'REG_SZ', '/d', 'IT desk, ext. 2000', '/f'),
+            reg('add', `${root}\\policy`, '/v', 'strict', '/t', 'REG_DWORD', '/d', '1', '/f'),
+            reg('add', `${root}\\policy`, '/v', 'modules', '/t', 'REG_SZ', '/d', '{"codeRelay": true}', '/f'),
+          ];
+          if (!written.every((w) => w.ok)) {
+            if (written.some((w) => /access is denied/i.test(w.text))) {
+              results.push('SKIP  browser policy: writing the policy registry needs an administrator terminal (see docs/MANAGED.md)');
+              skipped = true;
+              return;
+            }
+            check('browser policy: the registry key could be written', false, written.map((w) => w.text).join(' | '));
+            return;
+          }
+          await tab.goto(`chrome-extension://${l.extensionId}/options.html`);
+          const state = await waitFor((s) => s.locked.includes('helper'));
+          check('browser policy: settings from the registry are read and locked', state.helper === 'IT desk, ext. 2000' && state.strict && ['helper', 'strict', 'modules.codeRelay'].every((k) => state.locked.includes(k)), JSON.stringify(state));
+          await tab.goto(`chrome-extension://${l.extensionId}/options.html`);
+          await sleep(800);
+          const greyed = await tab.ev<boolean>(`document.getElementById('family-helper').disabled && document.getElementById('family-strict').disabled && !document.getElementById('family-locked').hidden`);
+          check('browser policy: the options page shows them greyed out', greyed);
+          await tab.goto(`${site}/code-relay.html?kind=link`);
+          const wall = await tab.waitUi((v) => v.modalText.includes('Do not type this code into WhatsApp'), 'the code-relay warning under policy');
+          check('browser policy: the warning names the helper from the policy and has no "continue anyway"', wall.modalText.includes('Ask IT desk, ext. 2000') && !wall.modalText.includes('Hold to stay'), wall.modalText.slice(0, 300));
+        } finally {
+          const removed = skipped ? { ok: true, text: '' } : reg('delete', root, '/f');
+          if (!removed.ok) results.push(`WARN  could not delete ${root}: ${removed.text}`);
+        }
+        if (skipped) return;
+        await tab.goto(`chrome-extension://${l.extensionId}/options.html`);
+        const after = await waitFor((s) => s.locked.length === 0);
+        check('browser policy: removing the key gives back the person\'s own settings', after.locked.length === 0 && after.helper === '' && !after.strict, JSON.stringify(after));
+      });
+    }
 
     check('no uncaught errors in the extension', cdp.problems.length === 0, cdp.problems.join(' | '));
     results.push(`INFO  the browser restarted the service worker ${Math.max(0, cdp.workerStarts - 1)} time(s) during the run`);

@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Store kit in `store/`: four 1280 x 800 screenshots (paste warning, code-sharing warning, the same with family safety on, the options page), the 440 x 280 promotional tile, a 1400 x 560 marquee and a 300 x 300 logo, with their source (`store/art.html`). [docs/STORE_LISTING.md](docs/STORE_LISTING.md) is complete: description with every protection, permission and policy justifications, and real homepage, support and privacy-policy addresses.
+- `pnpm run smoke -- --shots=<folder>` now captures at the store size (1280 x 800) in the light theme, and also the options page.
+- `pnpm run smoke -- --policy` (Windows, administrator terminal) tests browser-policy settings end to end through the registry and removes them again; without administrator rights it is skipped. See [docs/MANAGED.md](docs/MANAGED.md).
+
 ## [0.7.0] - 2026-12-11
 
 Family safety, for a computer you set up for someone else, and settings that IT teams and families can fix through browser policy.

@@ -62,4 +62,6 @@ The Firefox build does not read browser policy yet. Use the options page there.
 
 ## What is tested
 
-The settings, the policy reading and the warnings are covered by unit tests (`test/family.test.ts`): wrong types are ignored, policy values win and are reported as locked, and they are never written into the stored settings. The real-browser test sets both family settings on the options page and checks the warning a code-sharing page gets. Reading a policy set in the Windows registry has not yet been tried in a real browser.
+The settings, the policy reading and the warnings are covered by unit tests (`test/family.test.ts`): wrong types are ignored, policy values win and are reported as locked, and they are never written into the stored settings. The real-browser test sets both family settings on the options page and checks the warning a code-sharing page gets.
+
+To test the registry path in a real browser, run `pnpm run smoke -- --policy` from an **administrator** terminal. It writes the three values above under `HKEY_LOCAL_MACHINE` for the test build's extension id only, checks that the extension reads and locks them (options page greyed out, the warning names the helper and has no "continue anyway"), then deletes the key and checks that the person's own settings come back. Without administrator rights Windows refuses the write and the check is reported as skipped. It has not yet been run with administrator rights.

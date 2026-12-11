@@ -1,4 +1,4 @@
-# Store listing (draft)
+# Store listing (ready to paste)
 
 Draft text for the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons (AMO). Nothing has been submitted. "SafetyCatch" is a working name: confirm it (trademark search) before submitting, and replace every placeholder in square brackets.
 
@@ -31,12 +31,16 @@ WHAT IT DOES
 - Pages anyone can publish. On shared AI chats, site builders and similar services, SafetyCatch reminds you that paste or download instructions were written by an unknown person, not by the company in the address bar.
 - Secrets in AI chats. If text you paste into an AI chat contains a password, key, card or ID number, SafetyCatch offers to paste it with the secrets hidden.
 - Disguised downloads. Files such as "Invoice.pdf.js" are paused, and you are asked first.
+- Fake support alerts. Pages that say your computer is locked and give a phone number get a banner that says the alert is fake; if such a page takes over the whole screen, SafetyCatch takes it out of full screen and covers it with the warning.
+- Codes meant for someone else. Pages that ask you to type a code into WhatsApp or Telegram "to see a photo" or "to vote", or to enter the code your bank just sent to pay a "toll" or "parcel fee", get a full-page warning that says what the code would really do.
+- Fake sign-in windows drawn inside a page. A pop-up that looks like a browser window with an address bar, but is part of the page, is pointed out before you type.
 
 HOW IT TREATS YOU
 
 - Every warning says what happened, why it is risky and what to do next.
 - The safe choice is always the default. Going ahead anyway takes a deliberate press-and-hold, never one quick click.
 - You can switch off any protection, and trust a site you know well for a limited time.
+- Family safety, for a computer you set up for someone else: put your name on every warning ("Not sure? Ask Sam before you go on") and take away "continue anyway". IT teams can fix these settings through Chrome or Edge policy.
 
 PRIVACY
 
@@ -52,7 +56,7 @@ HONEST LIMITS
 
 A real SafetyCatch warning never asks you to paste, type or approve anything. If a web page says "SafetyCatch needs you to press Allow", it is not us.
 
-Open source (Apache-2.0): [REPOSITORY URL]
+Open source (Apache-2.0): https://github.com/safetycatch/safetycatch-browser-extension
 
 ## Permission justifications (submission form)
 
@@ -65,16 +69,25 @@ Open source (Apache-2.0): [REPOSITORY URL]
 | management (optional) | Requested only when the user presses "Check now" under "Check my other extensions". Read once with `management.getAll()` to show which other extensions hold wide permissions or did not come from the store; the permission is removed again immediately. No extension is enabled, disabled or removed by SafetyCatch |
 | Host permissions (http, https) | Content scripts must run on any page because attack pages can be on any address: they hook clipboard writes made by the page, watch for password fields and draw the warnings. Page data is processed locally and never transmitted |
 | Remote code | None. All code is packaged; the CSP is `script-src 'self'` |
+| Policy settings (`storage.managed_schema`) | No permission. Lets an administrator fix family-safety settings and switch protections on or off; read locally, nothing is sent |
 
 ## Data-use disclosures
 
-No user data is collected or transmitted. See [PRIVACY.md](PRIVACY.md) (publish it at a public URL for the "privacy policy" field: [PRIVACY POLICY URL]).
+No user data is collected or transmitted. See [PRIVACY.md](PRIVACY.md) (privacy policy URL: https://github.com/safetycatch/safetycatch-browser-extension/blob/main/docs/PRIVACY.md).
 
-## Assets still to produce
+## Assets (in `store/`)
 
-- Screenshots, 1280 x 800: paste warning; device-code warning; look-alike sign-in warning; AI-chat secrets dialog; popup; options page. Use the pages in `test/pages/` (run `pnpm run serve`), which contain no real brands' designs and no personal data.
-- Small promotional tile 440 x 280 (Chrome), store logo 300 x 300 (Edge). The icon is drawn by `scripts/icons.ts`.
-- Support address and homepage: [SUPPORT URL], [HOMEPAGE URL].
+| Store field | File | Size |
+|---|---|---|
+| Screenshots (Chrome: up to 5, 1280 x 800; Edge: 1280 x 800) | `store/screenshot-1-paste.png`, `-2-code.png`, `-3-family.png`, `-4-options.png` | 1280 x 800 |
+| Small promotional tile (Chrome, required) | `store/tile-440x280.png` | 440 x 280 |
+| Marquee tile (Chrome, optional) | `store/marquee-1400x560.png` | 1400 x 560 |
+| Store logo (Edge) | `store/logo-300x300.png` | 300 x 300 |
+| Icon | inside the zip (`icons/icon-128.png`) | 128 x 128 |
+
+The screenshots come from `pnpm run smoke -- --shots=<folder>` (the test pages in `test/pages/`, no real brand designs, no personal data, light theme). The tiles and logo come from `store/art.html` (open it with `?tile`, `?marquee` or `?logo` and capture at that size).
+
+Homepage: https://safetycatch.github.io/safetycatch/ · Support: https://github.com/safetycatch/safetycatch-browser-extension/issues
 
 ## Before submitting
 
