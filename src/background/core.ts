@@ -441,7 +441,7 @@ export function createCore(deps: CoreDeps) {
     if (ui === 'none') return { ui };
     if (ui === 'interstitial' && (await isAcked(ackKey(sender, 'support')))) ui = 'banner';
     const c = await context();
-    const model = models.supportModel(c, localized(page, c.locale), ui === 'interstitial', req.trapped);
+    const model = models.supportModel(c, localized(page, c.locale), ui === 'interstitial', req.trapped && req.keys !== true, req.trapped && req.keys === true);
     void record(url, 'supportScam', model.level, model.ruleIds, 'warned');
     return { ui, model };
   }

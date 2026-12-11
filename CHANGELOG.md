@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-11
+
+A second line of defence behind the clipboard hooks, clipboard reads as items, and keyboard locks. From the same code audit as 0.8.0.
+
+### Added
+
+- **Copies made behind the hooks are noticed.** Chrome and Edge tell a focused page *that* the clipboard changed (the `clipboardchange` event; never what is on it). The content script now keeps count of every clipboard write it knows about: a hooked call that really went through (the page hook reports it, new message kind `d`), a copy or cut event that put something on the clipboard, and its own harmless note. A change that nobody announced was made by a route the hooks did not see. If the page also shows paste-and-run steps, the clipboard is replaced by the harmless note and the existing warning "This page wants you to paste a command" is shown; on any other page nothing happens. The check works whatever trick was used to get round the hooks, costs nothing while a page loads, and needs no new permission. Not in Firefox and not on plain-http pages, where the event does not exist. Its limits are in [THREAT_MODEL.md](THREAT_MODEL.md).
+- **`navigator.clipboard.read()` is checked like `readText()`.** The plain text of the items read goes through the same sign-in-address check; if the person refuses, or the check cannot run, the page gets an empty list. Pictures and other content pass untouched.
+- **A keyboard lock counts as a trap.** Fake "your computer is locked" pages use `navigator.keyboard.lock()` so that Esc no longer leaves full screen (Chrome's own tech-support-scam detection watches the same call). The page hook reports the call; on a page with scare text the full-page warning is shown at once, the keyboard is unlocked together with full screen and the pointer, and the warning says so ("SafetyCatch gave the keyboard back to you", 1 new string in all eight languages, machine translations like the rest).
+- 12 new unit tests (311) and 10 new real-browser checks (66): clipboard items read and refused, a keyboard lock on the fake support page, a clipboard write made from a script world without hooks (warned on a page with paste-and-run steps, left alone on an ordinary page), honest copies on a page with such steps (copy button, Ctrl+C), and two more routes to a new frame.
+- `pnpm run smoke -- --load-only` measures only the page-load cost, twice, for comparing two builds quickly.
+
+### Tried and dropped
+
+- **Wrapping the page's DOM insertion functions** (`appendChild`, `innerHTML` and seventeen more, plus a watcher for frames written in HTML) so that every new frame is hooked before the page can reach it as `window[0]`. It worked in the unit tests and in Chrome, but it added roughly 10 to 17 ms at `DOMContentLoaded` on the 1,500-paragraph test page on this PC (measured with the wrappers and the watcher switched on and off in one session; details in [docs/PERFORMANCE.md](docs/PERFORMANCE.md)), it changes functions that every page calls thousands of times and that some sites check for tampering, and it cannot cover a script that runs *during* the insertion (a frame and a script in one fragment, or `document.write` of both). The clipboard-change check above covers those cases too, so the wrappers were removed before release.
+
+### Found while testing
+
+- In Chrome 158 a brand-new frame reached as `window[n]` (written as HTML, or taken out of the page and put back) already had the clipboard hooks: the browser had run the extension's script in it before the page's next line. The real-browser test now records which of the two defences caught each route.
+
+### Changed
+
+- Built with SafetyCatch engine 0.1.28.
+
 ## [0.8.0] - 2026-12-11
 
 ConsentFix: a page can no longer quietly read a sign-in address back from the clipboard. From a code audit against 2025-2026 threat reports.

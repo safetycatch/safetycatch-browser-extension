@@ -211,6 +211,19 @@ export function installHooks(w: Any): void {
 
   const then = (p: Any, ok: (v: Any) => Any, bad?: (e: Any) => Any): Any => apply(promiseThen, p, [ok, bad]);
 
+  /**
+   * 0.9: tell the content script that a clipboard write it allowed has really happened. It compares these with
+   * the browser's own "the clipboard changed" events: a change that nobody announced did not come through these
+   * hooks (see THREAT_MODEL.md, "Hook bypass").
+   */
+  const done = (written: Any): Any => {
+    if (passive || up === '') return written;
+    return then(written, (value: Any) => {
+      send('d', 0, '');
+      return value;
+    });
+  };
+
   const makeWriteText = (orig: Any): Any =>
     ({
       writeText(this: Any, data: Any): Any {
@@ -222,7 +235,7 @@ export function installHooks(w: Any): void {
         } catch {
           return apply(orig, self, [data]);
         }
-        return gate('w', text, () => apply(orig, self, [text]));
+        return gate('w', text, () => done(apply(orig, self, [text])));
       },
     }).writeText;
 
@@ -244,6 +257,44 @@ export function installHooks(w: Any): void {
         });
       },
     }).readText;
+
+  /**
+   * 0.9: the same for navigator.clipboard.read(), which hands the page a list of items instead of a string. The
+   * plain text of the first item that has any is checked like a readText result; on "no" the page gets an empty list.
+   */
+  const makeRead = (orig: Any): Any =>
+    ({
+      read(this: Any): Any {
+        const self = this;
+        const read = apply(orig, self, arguments as Any);
+        if (passive || up === '' || !typesOf || !getType || !blobText) return read;
+        return then(read, (items: Any) => {
+          let text: Any;
+          try {
+            const count = items.length as number;
+            for (let i = 0; i < count && i < 16 && text === undefined; i++) {
+              const types = apply(typesOf, items[i], []) as Any;
+              for (let k = 0; k < types.length; k++) {
+                if (types[k] !== 'text/plain') continue;
+                text = then(apply(getType, items[i], ['text/plain']), (blob: Any) => apply(blobText, blob, []));
+                break;
+              }
+            }
+          } catch {
+            return items;
+          }
+          if (text === undefined) return items; // pictures and other content: nothing to check
+          return then(
+            text,
+            (value: Any) => {
+              if (typeof value !== 'string' || value === '') return items;
+              return then(apply(promiseResolve, PromiseCtor, [gate('r', value, () => items, MAX_READ_TRIES)]), (v: Any) => (v === undefined ? [] : v));
+            },
+            () => items,
+          );
+        });
+      },
+    }).read;
 
   const makeWrite = (orig: Any): Any =>
     ({
@@ -289,7 +340,7 @@ export function installHooks(w: Any): void {
           return iter;
         };
         const run = (): Any => apply(orig, self, [replay]);
-        return then(text, (t: string) => (t === '' ? run() : gate('W', t, run)), run);
+        return then(text, (t: string) => (t === '' ? run() : gate('W', t, () => done(run()))), run);
       },
     }).write;
 
@@ -392,6 +443,18 @@ export function installHooks(w: Any): void {
     return wrapper;
   };
 
+  /**
+   * 0.9: navigator.keyboard.lock() lets a full-screen page swallow the Esc key. Fake "your computer is locked" pages
+   * use it to keep people in. The call is only reported; the content script decides and can unlock.
+   */
+  const makeLock = (orig: Any): Any =>
+    ({
+      lock(this: Any): Any {
+        if (!passive && up !== '') send('k', 0, '');
+        return apply(orig, this, arguments as Any);
+      },
+    }).lock;
+
   const hook = (proto: Any, name: string, make: (orig: Any) => Any, track: boolean): void => {
     if (!proto) return;
     const d = getDesc(proto, name);
@@ -475,6 +538,7 @@ export function installHooks(w: Any): void {
     hook(clipProto, 'writeText', makeWriteText, own);
     hook(clipProto, 'write', makeWrite, own);
     hook(clipProto, 'readText', makeReadText, own);
+    hook(clipProto, 'read', makeRead, own);
     hook(key.prototype, 'execCommand', makeExec, own);
     hook(r.DataTransfer && r.DataTransfer.prototype, 'setData', makeSetData, own);
     hook(r.Notification, 'requestPermission', (orig) => makePermission(orig, 'requestPermission'), own);
@@ -483,6 +547,7 @@ export function installHooks(w: Any): void {
     hookFrameClass(r.HTMLFrameElement);
     hookFrameClass(r.HTMLObjectElement);
     hookFrameClass(r.HTMLEmbedElement);
+    hook(r.Keyboard && r.Keyboard.prototype, 'lock', makeLock, own);
   };
 
   hookRealm(w);

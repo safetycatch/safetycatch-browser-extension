@@ -30,8 +30,8 @@ export type ContentRequest =
   | { type: 'check-login'; title: string; pageText: string; referrer: string }
   | { type: 'check-auth'; referrer: string }
   | { type: 'check-page'; pageText: string }
-  /** Fake support alert check. `trapped`: the page is in full screen or holds the pointer. */
-  | { type: 'check-support'; pageText: string; trapped: boolean }
+  /** Fake support alert check. `trapped`: the page is in full screen, holds the pointer or locked the keyboard; `keys`: only the keyboard. */
+  | { type: 'check-support'; pageText: string; trapped: boolean; keys?: boolean }
   /** The page asked for notification permission; is its text a fake "click Allow" lure? */
   | { type: 'check-push'; pageText: string }
   /** Does the page ask for a security code that will reach someone else (a code-relay page)? */
@@ -154,7 +154,9 @@ export function parseContentRequest(raw: unknown): ContentRequest | null {
       return { type: 'check-page', pageText: clip(r['pageText'], LIMITS.pageText) };
     case 'check-support':
       if (typeof r['pageText'] !== 'string') return null;
-      return { type: 'check-support', pageText: clip(r['pageText'], LIMITS.pageText), trapped: r['trapped'] === true };
+      return r['keys'] === true
+        ? { type: 'check-support', pageText: clip(r['pageText'], LIMITS.pageText), trapped: r['trapped'] === true, keys: true }
+        : { type: 'check-support', pageText: clip(r['pageText'], LIMITS.pageText), trapped: r['trapped'] === true };
     case 'check-push':
       if (typeof r['pageText'] !== 'string') return null;
       return { type: 'check-push', pageText: clip(r['pageText'], LIMITS.pageText) };

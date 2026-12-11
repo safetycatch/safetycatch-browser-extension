@@ -5,7 +5,7 @@ A browser extension (Chrome and Edge first, Firefox build included) that guards 
 Blocklists miss new scam sites because attackers change addresses every few hours. The step they need from you does not change. SafetyCatch watches for that step, on your device, and explains in plain language what happened, why it is risky and what to do next.
 
 - **Who it is for:** anyone who uses a browser, including people who are not technical.
-- **Status:** 0.8.0, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 158 and Edge 158 (56 automated checks each); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
+- **Status:** 0.9.0, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 158 and Edge 158 (66 automated checks in Chrome 158 for 0.9.0; Edge was last run for 0.8.0); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
 - Part of the SafetyCatch suite; detection comes from the shared [safetycatch-engine](../safetycatch-engine/).
 
 > "SafetyCatch" is a working name.
@@ -145,14 +145,14 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Development
 
 ```bash
-pnpm run check      # typecheck + 299 unit tests + build of both browser targets
+pnpm run check      # typecheck + 311 unit tests + build of both browser targets
 pnpm run smoke      # real-browser test: loads dist/chrome into headless Chrome or Edge
 pnpm run serve      # serves the harmless test pages on http://localhost:8377/
 ```
 
 - `pnpm run check` must pass before any change is merged.
 - Unit tests run on TypeScript directly with Node's test runner. They cover the decision logic, pre-filters, message protocol, allowlist and expiry, storage caps, navigation chain, download decisions, scope explanations, catalogs, the zip writer, the manifest, and the service-worker logic with the real engine. The page-world clipboard hooks are tested on a hundred-line fake window (`test/fake-window.ts`); no DOM library is used.
-- `pnpm run smoke` drives real, trusted mouse and keyboard events over the DevTools protocol and reads the warning UI through the protocol (page scripts cannot see it). It currently makes 53 checks (all passing in Chrome 158 and Edge 158 on Windows 11 on 2026-12-11): paste guard through four copy techniques and on a plain-http page, benign copies, look-alike sign-in, a fake sign-in window drawn in the page, a sign-in address pasted back ("ConsentFix"), pages that ask for a code meant for someone else, AI-chat redaction in three kinds of editor, risky download, device-code arrival, platform notice, popup, options and stored data.
+- `pnpm run smoke` drives real, trusted mouse and keyboard events over the DevTools protocol and reads the warning UI through the protocol (page scripts cannot see it). It currently makes 66 checks (all passing in Chrome 158 on Windows 11 on 2026-12-11; two more are skipped because a headless browser grants neither full screen nor a second window): paste guard through six copy techniques and on a plain-http page, a copy made behind the hooks, benign copies (also on a page that shows paste-and-run steps), look-alike sign-in, a fake sign-in window drawn in the page, a sign-in address pasted back ("ConsentFix"), pages that ask for a code meant for someone else, AI-chat redaction in three kinds of editor, risky download, device-code arrival, platform notice, popup, options and stored data.
 
 Build output: `dist/chrome/`, `dist/firefox/`, `dist/safetycatch-browser-extension-<version>-<browser>.zip` (no source maps inside) and `dist/sourcemaps/` (readable source maps, kept out of the store packages).
 
@@ -162,7 +162,7 @@ Be clear about what this does **not** do.
 
 - **It only sees the browser.** It cannot see clipboard changes made by other apps, commands you type by hand, QR codes you scan with a phone, or anything said on a phone call.
 - **A determined page can still talk you into it.** If a page shows a command as a picture, or dictates it for you to type, there is no clipboard write to catch. Social engineering that does not use the clipboard, a password box or a known sign-in address is not detected.
-- **Clipboard hooks can be evaded by a page that tries hard.** The hooks close the common routes (clipboard API, `execCommand`, copy-event handlers, fresh iframes reached through `contentWindow`). Other routes to an untouched browser function exist (for example `window[0]` on a brand-new frame). The content script still sees the copy event, and page instructions are still analysed, but a miss is possible. See THREAT_MODEL.md.
+- **Clipboard hooks can be evaded by a page that tries hard.** The hooks close the common routes (clipboard API, `execCommand`, copy-event handlers, fresh iframes reached through `contentWindow`). Other routes to an untouched browser function exist (for example `window[0]` on a brand-new frame). Since 0.9.0 Chrome and Edge also tell the extension that the clipboard changed, so a copy made behind the hooks is cleared and warned about when the page shows paste-and-run steps. That second check cannot see what was copied, is missing in Firefox, and a page built against it can still get past. See THREAT_MODEL.md.
 - **Device-code and app-approval pages are recognised by address.** Only the providers the engine lists are covered (Microsoft, Google, GitHub, AWS, Okta, Auth0; consent also for Slack, Dropbox, Discord). A new provider or a changed address is not recognised until the engine is updated.
 - **"Came from outside the browser" is an inference.** A sign-in page that is the first page of a new tab, reached by a link, with nothing that opened it, is treated as coming from another app. Command-line tools that open a device-code page (`gh auth login`, `az login`) therefore get the full-page question once; hold to continue.
 - **Look-alike detection depends on the engine's brand list** (about 70 brands) and on the page showing a password box. Pages that ask only for an email address first, password managers that fill a box without key presses, and sign-in forms inside closed shadow roots or cross-site iframes are not intercepted.

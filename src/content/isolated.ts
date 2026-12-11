@@ -20,6 +20,7 @@ import { findTrust } from '../shared/allowlist.ts';
 import type { UpMessage } from '../shared/channel.ts';
 import { copyCandidates, newCopyContext, type CopyContext } from '../shared/copytrack.ts';
 import { decidePaste, type LoginUi, type PasteAction, type PasteSource } from '../shared/decisions.ts';
+import { createClipLedger, LATE_MS } from '../shared/clip-ledger.ts';
 import type { RiskLevel } from '../shared/levels.ts';
 import { parseModel, type WarningModel } from '../shared/model.ts';
 import type { ModuleId } from '../shared/modules.ts';
@@ -225,7 +226,63 @@ interface Outcome {
   shownInTop: boolean;
 }
 
+// ---- 0.9: the clipboard changed, but not through anything we watch
+//
+// The hooks in the page's world can be got around by a page that tries (THREAT_MODEL.md, "Hook bypass"). Chrome and
+// Edge also tell a focused page THAT the clipboard changed (never what is on it). Every write we know about is
+// "announced" here: a hooked call that went through, a copy or cut event, our own harmless note. A change that
+// nobody announced was made behind the hooks, and then the page's own instructions decide, as after tampering.
+
+const ledger = createClipLedger();
+let lastWindowFocus = 0;
+let lastSetData = 0;
+let lastSilent = 0;
+const copyWrote = new WeakSet<Event>();
+
+/** A clipboard write is happening by a route we watch. */
+function announce(): void {
+  ledger.announce(Date.now());
+}
+
+function onClipboardChange(e: Event): void {
+  if (!alive) return;
+  const types = (e as Event & { types?: unknown }).types;
+  if (Array.isArray(types) && !types.includes('text/plain')) return; // a picture or a file: nothing to paste into a Run box
+  const now = Date.now();
+  if (ledger.reported(now)) return;
+  let focused = true;
+  try {
+    focused = doc.hasFocus();
+  } catch {
+    // treat as focused
+  }
+  // Copied in another window or program and noticed on the way back, or with the browser's own menu ("Copy link address").
+  const elsewhere = !focused || now - lastWindowFocus < 1000 || now - lastMenu < 30_000;
+  setTimeout(() => {
+    if (ledger.settle() && !elsewhere) silentChange();
+  }, LATE_MS);
+}
+
+/** Something was copied behind the hooks: if this page tells people to paste and run something, clear it and say so. */
+function silentChange(): void {
+  const now = Date.now();
+  if (now - lastSilent < 3000 || !stillAlive()) return;
+  lastSilent = now;
+  const look = (again: boolean): void => {
+    void evaluate('', 'programmatic', true)
+      .then((o) => {
+        if (o.action === 'block') return act(o, '');
+        // Such pages often show their steps only after the click that copied: look once more.
+        if (again) setTimeout(() => look(false), 1500);
+        return undefined;
+      })
+      .catch(() => undefined);
+  };
+  look(true);
+}
+
 async function writeClipboard(text: string): Promise<boolean> {
+  announce();
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -288,14 +345,14 @@ function underRateLimit(): boolean {
   return true;
 }
 
-async function evaluate(text: string, source: PasteSource): Promise<Outcome> {
+async function evaluate(text: string, source: PasteSource, evaded = false): Promise<Outcome> {
   let reply: ClipboardReply | null = null;
-  if (underRateLimit()) reply = await ask<ClipboardReply>({ type: 'check-clipboard', text: fit(text), pageText: pageText(LIMITS.pageText), source, tampered }, COPY_TIMEOUT_MS);
+  if (underRateLimit()) reply = await ask<ClipboardReply>({ type: 'check-clipboard', text: fit(text), pageText: pageText(LIMITS.pageText), source, tampered: tampered || evaded }, COPY_TIMEOUT_MS);
   if (reply && (reply.action === 'allow' || reply.action === 'notice' || reply.action === 'block' || reply.action === 'unchecked')) {
     return { action: reply.action, model: parseModel(reply.model), note: typeof reply.note === 'string' && reply.note ? reply.note : local('clipboard_note'), shownInTop: reply.shownInTop === true };
   }
   // Could not check. Decide locally and never call it safe.
-  const action = decidePaste({ command: 'unknown', page: 'unknown', source, runnable: looksRunnable(text), tampered });
+  const action = decidePaste({ command: 'unknown', page: 'unknown', source, runnable: looksRunnable(text), tampered: tampered || evaded });
   const model = action === 'block' ? localModel('paste-block', text) : action === 'unchecked' ? localModel('unchecked') : null;
   return { action, model, note: local('clipboard_note'), shownInTop: false };
 }
@@ -313,13 +370,18 @@ async function guardWrite(text: string, source: PasteSource): Promise<PasteActio
     if (recent.size > 8) recent.delete(recent.keys().next().value as string);
   }
   const o = await entry.outcome;
+  await act(o, text);
+  return o.action;
+}
+
+/** Carry out a decision: replace the clipboard and show the warning, or show the small notice. */
+async function act(o: Outcome, text: string): Promise<void> {
   if (o.action === 'block') {
     const cleared = o.note !== '' && (await writeClipboard(o.note));
     if (o.model && !o.shownInTop) presentBlock(o.model, text, o.note, cleared);
   } else if ((o.action === 'notice' || o.action === 'unchecked') && o.model && !o.shownInTop) {
     showNotice(o.model);
   }
-  return o.action;
 }
 
 /** The page swapped our hooks for pristine browser functions: look at what the page tells people to do. */
@@ -374,6 +436,12 @@ function onCopyCapture(e: Event): void {
   }
   if ((e.type !== 'copy' && e.type !== 'cut') || !e.isTrusted || !alive || ui.owns(e)) return;
   const now = Date.now();
+  // Announce the write once the event is over: only then is it known whether anything reaches the clipboard
+  // (nothing does for an empty selection, or when a handler cancels the copy without giving its own text).
+  const had = selectedText() !== '';
+  setTimeout(() => {
+    if (e.defaultPrevented ? copyWrote.has(e) || lastSetData >= now : had) announce();
+  }, 0);
   const byPerson = now - lastCopyKey < 1500 || now - lastMenu < 60_000;
   const programmatic = exec !== null || !byPerson;
   if (exec) exec.hadEvent = true;
@@ -397,6 +465,7 @@ function onCopyBubble(e: Event): void {
   copyCtx.defaultPrevented = e.defaultPrevented;
   if (e.defaultPrevented) {
     try {
+      if (((e as ClipboardEvent).clipboardData?.types.length ?? 0) > 0) copyWrote.add(e);
       copyCtx.finalData = (e as ClipboardEvent).clipboardData?.getData('text/plain') ?? null;
     } catch {
       // ignore
@@ -420,7 +489,11 @@ function onUp(m: UpMessage): void {
         () => channel?.reply(m.id, !looksRunnable(m.text)),
       );
       return;
+    case 'd':
+      announce();
+      return;
     case 's':
+      lastSetData = Date.now();
       if (copyCtx) copyCtx.setData.push(m.text);
       else if (exec) exec.setData.push(m.text);
       return;
@@ -439,6 +512,7 @@ function onUp(m: UpMessage): void {
         const c = newCopyContext(true);
         c.setData = e.setData;
         c.selections = [e.pre, m.text].filter((t) => t !== '');
+        if (c.selections.length > 0 || c.setData.length > 0) announce();
         settleCopy(c);
       }
       return;
@@ -452,6 +526,12 @@ function onUp(m: UpMessage): void {
       return;
     case 'r':
       readGate(m);
+      return;
+    case 'k':
+      if (__TOP_FRAME__) {
+        keyboardLocked = true;
+        checkSupport();
+      }
       return;
     default:
       return;
@@ -907,13 +987,21 @@ function checkPush(): void {
 let supportTries = 0;
 let supportShown: 'none' | 'banner' | 'interstitial' = 'none';
 
+/** The page asked to lock the keyboard (so that Esc no longer leaves full screen) and has not been stopped yet. */
+let keyboardLocked = false;
+
 /** Has the page taken over the screen (full screen) or the mouse pointer? */
-function isTrapped(): boolean {
+function screenTrapped(): boolean {
   try {
     return doc.fullscreenElement !== null || doc.pointerLockElement !== null;
   } catch {
     return false;
   }
+}
+
+/** ... or the keyboard? */
+function isTrapped(): boolean {
+  return keyboardLocked || screenTrapped();
 }
 
 /** Give the screen, the pointer and the loudspeaker back to the person. */
@@ -927,6 +1015,12 @@ function release(): void {
     if (doc.pointerLockElement) doc.exitPointerLock();
   } catch {
     // nothing to release
+  }
+  try {
+    (navigator as Navigator & { keyboard?: { unlock?: () => void } }).keyboard?.unlock?.();
+    keyboardLocked = false;
+  } catch {
+    // no Keyboard Lock in this browser
   }
   try {
     for (const media of doc.querySelectorAll<HTMLMediaElement>('audio, video')) {
@@ -945,7 +1039,8 @@ function checkSupport(): void {
   const text = pageText(LIMITS.pageText);
   if (!hasScareHint(text)) return;
   supportTries++;
-  void ask<SupportReply>({ type: 'check-support', pageText: text, trapped }, PASSIVE_TIMEOUT_MS).then((reply) => {
+  const request: ContentRequest = trapped && !screenTrapped() ? { type: 'check-support', pageText: text, trapped, keys: true } : { type: 'check-support', pageText: text, trapped };
+  void ask<SupportReply>(request, PASSIVE_TIMEOUT_MS).then((reply) => {
     const model = reply ? parseModel(reply.model) : null;
     if (!reply || !model || reply.ui === 'none' || supportShown === 'interstitial') return;
     if (reply.ui === 'interstitial') {
@@ -1070,6 +1165,10 @@ function onKeyDown(e: Event): void {
   loginBlocks(e);
 }
 
+function onWindowFocus(e: Event): void {
+  if (e.isTrusted && e.target === w) lastWindowFocus = Date.now();
+}
+
 function onTrusted(e: Event): void {
   if (!e.isTrusted || ui.owns(e)) return;
   if (e.type === 'contextmenu') lastMenu = Date.now();
@@ -1095,6 +1194,13 @@ function attach(): void {
   w.addEventListener('drop', onDrop, true);
   w.addEventListener('keydown', onKeyDown, true);
   for (const type of ['pointerdown', 'contextmenu']) w.addEventListener(type, onTrusted, true);
+  w.addEventListener('focus', onWindowFocus, true);
+  try {
+    // Chrome and Edge 2025+; missing on plain-http pages and in Firefox, where only the hooks and copy events remain.
+    (navigator.clipboard as EventTarget | undefined)?.addEventListener('clipboardchange', onClipboardChange);
+  } catch {
+    // no such event here
+  }
   if (__TOP_FRAME__) {
     for (const type of ['focusin', 'beforeinput', 'drop']) w.addEventListener(type, onTrusted, true);
     w.addEventListener('hashchange', checkAuth, true);

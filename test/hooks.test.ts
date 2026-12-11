@@ -147,7 +147,7 @@ test('calls the browser would reject are passed through untouched', async () => 
 test('clipboard.write: text items are read, checked and the same items are written', async () => {
   const r = rig();
   await r.clipboard.write([r.newItem('copied via write()')]);
-  assert.deepEqual(r.messages, [{ kind: 'W', id: 1, text: 'copied via write()' }]);
+  assert.deepEqual(r.messages, [{ kind: 'W', id: 1, text: 'copied via write()' }, { kind: 'd', id: 0, text: '' }]);
   assert.deepEqual(r.written, ['copied via write()']);
 });
 
@@ -326,7 +326,7 @@ test('a world that is already hooked is not wrapped a second time', async () => 
   installHooks(r.w); // what happens when a frame hooked from its parent later runs its own copy of the script
   assert.equal(r.w.Clipboard.prototype.writeText, before);
   await r.clipboard.writeText('only one check');
-  assert.deepEqual(r.messages, [{ kind: 'w', id: 1, text: 'only one check' }]);
+  assert.deepEqual(r.messages, [{ kind: 'w', id: 1, text: 'only one check' }, { kind: 'd', id: 0, text: '' }]);
   assert.deepEqual(r.written, ['only one check']);
 });
 
@@ -451,4 +451,60 @@ test('readText: an empty clipboard is not sent anywhere', async () => {
   const r = rig();
   assert.equal(await r.clipboard.readText(), '');
   assert.equal(r.messages.some((x) => x.kind === 'r'), false);
+});
+
+// ---------------------------------------------------------------- 0.9: clipboard.read(), keyboard lock, finished writes
+
+test('read(): a list holding text is checked like readText, and an allowed read returns the same list', async () => {
+  const r = rig();
+  r.written.push('http://localhost:8400/?code=example-code-1234567890');
+  const items = await r.clipboard.read();
+  assert.equal(items.length, 1);
+  assert.equal(items[0].peek(), 'http://localhost:8400/?code=example-code-1234567890');
+  assert.equal(r.messages.find((x) => x.kind === 'r')?.text, 'http://localhost:8400/?code=example-code-1234567890');
+});
+
+test('read(): a refused read gives the page an empty list', async () => {
+  const r = rig();
+  r.written.push('secret sign-in address');
+  r.answer = () => false;
+  assert.deepEqual(await r.clipboard.read(), []);
+});
+
+test('read(): pictures and an empty clipboard are not sent anywhere', async () => {
+  const r = rig();
+  assert.deepEqual(await r.clipboard.read(), []);
+  r.written.push('image:made-up');
+  const items = await r.clipboard.read();
+  assert.equal(items.length, 1);
+  assert.equal(r.messages.some((x) => x.kind === 'r'), false);
+});
+
+test('keyboard.lock(): the request is reported and still reaches the browser', async () => {
+  const r = rig();
+  await r.w.navigator.keyboard.lock(['Escape']);
+  assert.equal(r.keyboard.locks, 1);
+  assert.equal(r.messages.filter((m) => m.kind === 'k').length, 1);
+  assert.ok(decodeUp(encodeUp('k', 0, '')));
+});
+
+test('a write that really happened is announced once, after the browser finished it', async () => {
+  const r = rig();
+  await r.clipboard.writeText('hello');
+  assert.deepEqual(r.messages.map((m) => m.kind), ['w', 'd']);
+  await r.clipboard.write([r.newItem('second')]);
+  assert.deepEqual(r.messages.map((m) => m.kind), ['w', 'd', 'W', 'd']);
+  assert.ok(decodeUp(encodeUp('d', 0, '')));
+});
+
+test('a refused write, and a write the browser rejects, are not announced', async () => {
+  const r = rig();
+  r.answer = () => false;
+  await r.clipboard.writeText('refused');
+  assert.equal(r.messages.some((m) => m.kind === 'd'), false);
+  r.answer = () => true;
+  // called on something that is not the clipboard: the browser function throws, as the real one does
+  await assert.rejects(async () => r.w.Clipboard.prototype.writeText.call({}, 'nowhere'));
+  assert.equal(r.messages.some((m) => m.kind === 'd'), false);
+  assert.deepEqual(r.written, []);
 });

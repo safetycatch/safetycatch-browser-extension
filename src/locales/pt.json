@@ -150,6 +150,7 @@
   "support_title": "Este alerta é falso. Não ligue para o número",
   "support_lead": "Esta é uma página comum da web feita para parecer um aviso do seu computador. Seu computador não está bloqueado nem infectado por causa dela.",
   "support_freed": "O SafetyCatch tirou a página da tela cheia para que você possa fechá-la.",
+  "support_freed_keys": "O SafetyCatch devolveu o teclado a você: a tecla Esc e os outros atalhos voltaram a funcionar.",
   "support_continue_hold": "Segure: conheço esta página e confio nela",
   "mod_pushLure": "Aviso de \"clique em Permitir\" falso",
   "mod_pushLure_desc": "Avisa quando uma página pede para enviar notificações e diz que tocar em Permitir prova que você é humano, abre um vídeo ou inicia um download.",

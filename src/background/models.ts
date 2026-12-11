@@ -250,9 +250,10 @@ export function authModel(c: ModelContext, info: AuthInfo): WarningModel {
  * Fake "your computer is locked, call this number" page. `blocking`: the page had taken over the
  * screen, so the warning covers it; `freed`: the content script took it out of full screen.
  */
-export function supportModel(c: ModelContext, page: Verdict, blocking: boolean, freed: boolean): WarningModel {
+export function supportModel(c: ModelContext, page: Verdict, blocking: boolean, freed: boolean, keysFreed = false): WarningModel {
   const lead = [c.t('support_lead')];
   if (blocking && freed) lead.push(c.t('support_freed'));
+  else if (blocking && keysFreed) lead.push(c.t('support_freed_keys'));
   const model: WarningModel = {
     ...base(c, 'supportScam', maxOf('high', page.level)),
     kind: blocking ? 'support' : 'support-banner',

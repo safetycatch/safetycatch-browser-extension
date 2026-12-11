@@ -149,6 +149,7 @@
   "support_title": "This alert is fake. Do not call the number",
   "support_lead": "This is an ordinary web page made to look like a warning from your computer. Your computer is not locked or infected because of it.",
   "support_freed": "SafetyCatch took the page out of full screen so that you can close it.",
+  "support_freed_keys": "SafetyCatch gave the keyboard back to you, so the Esc key and other shortcuts work again.",
   "support_continue_hold": "Hold: I know this page and trust it",
   "mod_pushLure": "Fake \"click Allow\" warning",
   "mod_pushLure_desc": "Warns when a page asks to send you notifications and claims that pressing Allow proves you are human, opens a video or starts a download.",

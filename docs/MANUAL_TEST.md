@@ -25,7 +25,7 @@ Open <http://localhost:8377/>.
 3. Back on the page, press **Keep it removed**. The warning closes.
 4. Click **I'm not a robot** again. Click the **Hold to put the command back** button briefly: nothing happens. Press and hold it until the bar fills (about a second and a half). Paste into the text editor.
    - Expected: now the harmless test command is pasted (it starts with the word for Windows' command shell and ends with a fake "Verification ID"). Do not run it; it would only print a line of text.
-5. Repeat step 1 with each variant link on the index page: **execCommand**, **copy-event hijack**, **fresh iframe**. Each must end with the same warning and the harmless note on the clipboard.
+5. Repeat step 1 with each variant link on the index page: **execCommand**, **copy-event hijack**, **fresh iframe**, **frame written as HTML**, **frame put back**, **new window**. Each must end with a full-page warning and the harmless note on the clipboard. For the last three the title is either the same or "This page wants you to paste a command" (when the copy got past the hooks and the clipboard-change check caught it; Chrome and Edge only). **New window** opens and closes a small window first; the automated test cannot do that one in a headless browser.
 6. Click **Copy a plain sentence**, then **Copy a link**. Paste each.
    - Expected: no warning, and exactly the sentence or link is pasted.
 7. Try to defeat the warning: with a warning open, open the browser's developer console and run `document.documentElement.lastElementChild.remove()`.
@@ -128,11 +128,12 @@ Browser and version, operating system, which sections passed, and for any failur
 The automated test cannot do this part: headless browsers refuse full screen.
 
 1. Run `pnpm run serve` and open the test page `fake-support.html`. Expected within two seconds: a banner "This alert is fake. Do not call the number". The page stays usable.
-2. Press **Scan now** on the page. It goes into full screen. Expected at once: the page leaves full screen and a full-page warning covers it, with the line that SafetyCatch took the page out of full screen, "What to do" and the buttons **Leave this page** and **Hold: I know this page and trust it**.
-3. Press **Leave this page**: the tab goes to a blank page or closes.
-4. Open the page again, press **Scan now**, then hold the second button. Expected: the warning closes and is not shown again on this site in this tab (only the banner).
-5. Switch "Fake support alert warning" off in the popup and reload: no banner and no warning.
-6. Open a real support page of a security vendor that shows a phone number. Expected: no banner. If one appears, report the page address as a false alarm.
+2. Press **Lock the keyboard (test)**. Expected at once (Chrome and Edge): the full-page warning, with the line that SafetyCatch gave the keyboard back to you. Reload the page before the next step.
+3. Press **Scan now** on the page. It goes into full screen. Expected at once: the page leaves full screen and a full-page warning covers it, with the line that SafetyCatch took the page out of full screen, "What to do" and the buttons **Leave this page** and **Hold: I know this page and trust it**.
+4. Press **Leave this page**: the tab goes to a blank page or closes.
+5. Open the page again, press **Scan now**, then hold the second button. Expected: the warning closes and is not shown again on this site in this tab (only the banner).
+6. Switch "Fake support alert warning" off in the popup and reload: no banner and no warning.
+7. Open a real support page of a security vendor that shows a phone number. Expected: no banner. If one appears, report the page address as a false alarm.
 
 ## Code-sharing scam warning
 

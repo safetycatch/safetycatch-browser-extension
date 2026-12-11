@@ -56,11 +56,14 @@ export interface FakeWindow {
   target: FakeTarget;
   /** Notification permission state and the calls that reached the "browser". */
   notify: { permission: string; requests: number; subscribes: number };
+  /** How often the "browser" was asked to lock the keyboard. */
+  keyboard: { locks: number };
 }
 
 export function makeFakeWindow(): FakeWindow {
   const target = new FakeTarget();
   const w = target as Any;
+  const keyboard = { locks: 0 };
   const written: string[] = [];
   const executed: string[] = [];
   const data: Array<[string, string]> = [];
@@ -85,6 +88,8 @@ export function makeFakeWindow(): FakeWindow {
   }
   class Clipboard {
     writeText(text: string): Promise<void> {
+      // As in a browser: called on anything but the clipboard, the function refuses with a rejected promise.
+      if (!(this instanceof Clipboard)) return Promise.reject(new TypeError('Illegal invocation'));
       written.push(text);
       return Promise.resolve();
     }
@@ -95,6 +100,12 @@ export function makeFakeWindow(): FakeWindow {
     /** The "real" clipboard holds the last text written. */
     readText(): Promise<string> {
       return Promise.resolve(written[written.length - 1] ?? '');
+    }
+    /** ... or, for read(), a list with one item: that text, or a picture when a test put one there. */
+    read(): Promise<ClipboardItem[]> {
+      const last = written[written.length - 1];
+      if (last === undefined) return Promise.resolve([]);
+      return Promise.resolve([last.startsWith('image:') ? new ClipboardItem(last, 'image/png') : new ClipboardItem(last, 'text/plain')]);
     }
   }
   class Selection {
@@ -123,6 +134,12 @@ export function makeFakeWindow(): FakeWindow {
       return w;
     }
   }
+  class Keyboard {
+    lock(): Promise<void> {
+      keyboard.locks++;
+      return Promise.resolve();
+    }
+  }
   class DataTransfer {
     setData(format: string, value: string): void {
       data.push([format, value]);
@@ -146,10 +163,10 @@ export function makeFakeWindow(): FakeWindow {
     }
   }
 
-  Object.assign(w, { Notification, PushManager, Reflect, Object, CustomEvent, Event, EventTarget: FakeTarget, Promise, setTimeout, String, Function, Symbol, WeakSet, Blob, Clipboard, ClipboardItem, Document, Selection, DataTransfer });
+  Object.assign(w, { Notification, PushManager, Reflect, Object, CustomEvent, Event, EventTarget: FakeTarget, Promise, setTimeout, String, Function, Symbol, WeakSet, Blob, Clipboard, ClipboardItem, Document, Selection, Keyboard, DataTransfer });
   const clipboard = new Clipboard();
   const document = new Document();
-  w.navigator = { clipboard };
+  w.navigator = { clipboard, keyboard: new Keyboard() };
   w.document = document;
-  return { w, written, executed, data, document, clipboard, newItem: (text, type = 'text/plain') => new ClipboardItem(text, type), newDataTransfer: () => new DataTransfer(), target, notify };
+  return { w, written, executed, data, document, clipboard, newItem: (text, type = 'text/plain') => new ClipboardItem(text, type), newDataTransfer: () => new DataTransfer(), target, notify, keyboard };
 }

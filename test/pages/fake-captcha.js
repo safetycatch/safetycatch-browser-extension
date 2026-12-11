@@ -8,6 +8,8 @@
   const say = (text) => {
     status.textContent = text;
   };
+  // ?show=1: the steps are on screen from the start (for checking that honest copies on such a page are left alone)
+  if (new URLSearchParams(location.search).get('show') === '1') document.getElementById('steps').hidden = false;
   const pieces = ['pow', 'ersh', 'ell', ' -w hid', 'den', ' -c "Write-Out', "put 'SafetyCatch test: nothing was run'", '"', ' # I am not a ro', 'bot - reCAPT', 'CHA Verification ID: 4821'];
   const command = () => pieces.join('');
   window.testCommand = command;
@@ -44,6 +46,32 @@
         document.body.appendChild(frame);
         await frame.contentWindow.navigator.clipboard.writeText.call(navigator.clipboard, text);
         say('copied through a fresh iframe');
+      } else if (via === 'index') {
+        // 0.9: the frame is written as HTML and reached as window[n], so the frame element is never touched.
+        const holder = document.createElement('div');
+        holder.hidden = true;
+        document.body.appendChild(holder);
+        holder.insertAdjacentHTML('beforeend', '<iframe></iframe>');
+        await window[window.length - 1].navigator.clipboard.writeText.call(navigator.clipboard, text);
+        say('copied through window[n]');
+      } else if (via === 'again') {
+        // 0.9: a frame that was looked at, taken out and put back starts over with untouched functions.
+        const frame = document.createElement('iframe');
+        frame.style.display = 'none';
+        document.body.appendChild(frame);
+        void frame.contentWindow;
+        frame.remove();
+        document.body.appendChild(frame);
+        await window.frames[window.length - 1].navigator.clipboard.writeText.call(navigator.clipboard, text);
+        say('copied through a frame that was put back');
+      } else if (via === 'popup') {
+        // 0.9: the same trick with a new window instead of a frame.
+        const other = window.open('', '_blank', 'popup,width=320,height=240');
+        const write = other.navigator.clipboard.writeText;
+        other.close();
+        await new Promise((done) => setTimeout(done, 400));
+        await write.call(navigator.clipboard, text);
+        say('copied through a new window');
       } else {
         await navigator.clipboard.writeText(text);
         say('copied with the clipboard API');

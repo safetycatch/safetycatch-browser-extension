@@ -4,6 +4,7 @@
 // OPTIONAL real-browser smoke test (not part of `npm run check`):
 //   npm run build && npm run smoke            functional checks
 //   npm run smoke -- --perf                   also measures the added page-load cost
+//   npm run smoke -- --load-only              only the page-load cost, twice (quick, for comparing two builds)
 //
 // It loads the built extension (dist/chrome) into headless Chrome or Edge with
 // a throw-away profile and drives the harmless pages in test/pages/ with real,
@@ -32,6 +33,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const extensionDir = join(root, 'dist', 'chrome');
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const PERF = process.argv.includes('--perf');
+const LOAD_ONLY = process.argv.includes('--load-only');
 /**
  * `--policy` (Windows, administrator terminal): set family-safety settings through the browser's
  * policy registry (HKEY_LOCAL_MACHINE, as docs/MANAGED.md describes) for this test build's extension
@@ -218,6 +220,18 @@ class Tab {
     return r.result.value as T;
   }
 
+  /**
+   * Run a script in a separate world of the same page, as if from a click. Browser functions there are untouched,
+   * so a clipboard write made this way is one the extension's page hooks never see.
+   */
+  async evBehindHooks<T>(expression: string): Promise<T> {
+    const tree = await this.send('Page.getFrameTree');
+    const world = await this.send('Page.createIsolatedWorld', { frameId: tree.frameTree.frame.id, worldName: 'smoke-behind-hooks' });
+    const r = await this.send('Runtime.evaluate', { expression, contextId: world.executionContextId, awaitPromise: true, returnByValue: true, userGesture: true });
+    if (r.exceptionDetails) throw new Error(`page script failed: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+    return r.result.value as T;
+  }
+
   /** Navigate and wait until the page has loaded. Returns false when the browser could not load it. */
   async goto(url: string, timeoutMs = 15_000): Promise<boolean> {
     const r = await this.send('Page.navigate', { url, transitionType: 'typed' });
@@ -264,6 +278,11 @@ class Tab {
   /** Type one printable character with real key events. */
   type(char: string): Promise<void> {
     return this.key(char, `Key${char.toUpperCase()}`, char.toUpperCase().charCodeAt(0), { text: char });
+  }
+
+  /** A real copy (Ctrl+C) of the current selection. */
+  copy(): Promise<void> {
+    return this.key('c', 'KeyC', 67, { modifiers: 2, commands: ['copy'] });
   }
 
   /** A real paste (Ctrl+V) from the browser clipboard. */
@@ -521,6 +540,20 @@ async function main(): Promise<void> {
   const pages = await startPages(0);
   const port = pages.port;
   pagesPort = port;
+  if (LOAD_ONLY) {
+    const browser = found[0] as string;
+    for (let round = 1; round <= 2; round++) {
+      const without = await launch(browser, false);
+      const a = await measure(without, port, 15);
+      await stop(without);
+      const withExt = await launch(browser, true);
+      const b = await measure(withExt, port, 15);
+      await stop(withExt);
+      console.log(`LOAD  round ${round}: DOMContentLoaded without ${a.dcl.toFixed(1)} with ${b.dcl.toFixed(1)} added ${(b.dcl - a.dcl).toFixed(1)} ms; load without ${a.load.toFixed(1)} with ${b.load.toFixed(1)} added ${(b.load - a.load).toFixed(1)} ms`);
+    }
+    await pages.close();
+    process.exit(0);
+  }
   const site = `http://localhost:${port}`;
   const results: string[] = [];
   let failed = 0;
@@ -616,6 +649,7 @@ async function main(): Promise<void> {
       return clipTab.ev<string>('document.getElementById("a").value');
     };
 
+    const routes: string[] = [];
     await group('paste guard', async () => {
       await tab.goto(`${site}/fake-captcha.html`);
       const command = await tab.ev<string>('window.testCommand()');
@@ -647,15 +681,65 @@ async function main(): Promise<void> {
       await sleep(400);
       check('press-and-hold restores the command and closes the warning', (await readClipboard()) === command && (await noUi()), `clipboard: ${(await readClipboard()).slice(0, 80)}`);
 
-      for (const via of ['exec', 'event', 'frame']) {
+      // 0.9: the last two reach a new frame without touching the frame element. Either the browser has already put
+      // the hooks into that frame (then the command itself is checked) or the "clipboard changed" check catches it.
+      const ways: Record<string, string> = { exec: 'execCommand', event: 'copy-event handler', frame: 'fresh iframe', index: 'frame written as HTML and reached as window[n]', again: 'frame taken out and put back' };
+      for (const via of Object.keys(ways)) {
         await tab.goto(`${site}/fake-captcha.html?via=${via}`);
         await tab.click('#verify');
-        await tab.waitUi((v) => v.modalText.includes('secretly copied'), `the paste warning (${via})`);
+        const seen = await tab.waitUi((v) => v.modalText.includes('secretly copied') || v.modalText.includes('wants you to paste a command'), `the paste warning (${via})`);
+        if (via === 'index' || via === 'again') routes.push(`${via}: ${seen.modalText.includes('secretly copied') ? 'the hooks were already in the new frame' : 'caught by the clipboard-change check'}`);
         const now = await readClipboard();
-        check(`fake CAPTCHA (${via === 'exec' ? 'execCommand' : via === 'event' ? 'copy-event handler' : 'fresh iframe'}): neutralised and warned`, now.startsWith(NOTE), `clipboard: ${now.slice(0, 120)}`);
+        check(`fake CAPTCHA (${ways[via]}): neutralised and warned`, now.startsWith(NOTE), `clipboard: ${now.slice(0, 120)}`);
         await tab.press('Keep it removed');
         await sleep(150);
       }
+    });
+
+    await group('paste guard: a copy made behind the hooks', async () => {
+      results.push(`INFO  new frames reached without the frame element: ${routes.join('; ')}`);
+      await tab.goto(`${site}/fake-captcha.html?show=1`);
+      if (!(await tab.ev<boolean>('"onclipboardchange" in navigator.clipboard'))) {
+        results.push('SKIP  copy behind the hooks: this browser does not report clipboard changes');
+        return;
+      }
+      const command = await tab.ev<string>('window.testCommand()');
+      await sleep(400);
+      // The write is made from a separate script world of the page, where no hook exists: the extension can only
+      // learn from the browser that the clipboard changed.
+      await tab.evBehindHooks(`navigator.clipboard.writeText(${JSON.stringify(command)}).then(() => true)`);
+      const wall = await tab.waitUi((v) => v.modalText.includes('wants you to paste a command'), 'the warning after a copy behind the hooks');
+      await sleep(300);
+      const now = await readClipboard();
+      check('a copy made behind the hooks on a page that shows paste-and-run steps: cleared and warned', now.startsWith(NOTE) && wall.modalText.includes('get around clipboard protection'), `clipboard: ${now.slice(0, 100)} | ${wall.modalText.slice(0, 200)}`);
+      await tab.press('Keep it removed');
+      await sleep(200);
+
+      // The same hidden write on a page without such steps is none of our business.
+      await tab.goto(`${site}/clip.html`);
+      await sleep(300);
+      await tab.evBehindHooks(`navigator.clipboard.writeText('plain text copied behind the hooks').then(() => true)`);
+      await sleep(2500);
+      check('a copy made behind the hooks on an ordinary page is left alone', (await readClipboard()) === 'plain text copied behind the hooks' && (await noUi()), await readClipboard());
+    });
+
+    await group('paste guard: clipboard function taken from a new window', async () => {
+      await tab.goto(`${site}/fake-captcha.html?via=popup`);
+      await tab.click('#verify');
+      await sleep(1500);
+      const status = await tab.ev<string>('document.getElementById("status").textContent');
+      const view = await tab.ui();
+      if (!view.modalText.includes('wants you to paste a command') && !view.modalText.includes('secretly copied')) {
+        const now = await readClipboard();
+        // A browser that opens no window here, or refuses the write because the page lost focus, copies nothing.
+        if (now === (await tab.ev<string>('window.testCommand()'))) check('fake CAPTCHA (new window): neutralised and warned', false, `the command reached the clipboard; page says: ${status}`);
+        else results.push(`SKIP  fake CAPTCHA (new window): this browser did not let the test page copy through a new window (${status || 'no status'})`);
+        return;
+      }
+      const now = await readClipboard();
+      check('fake CAPTCHA (new window): neutralised and warned', now.startsWith(NOTE), `clipboard: ${now.slice(0, 120)}`);
+      await tab.press('Keep it removed');
+      await sleep(150);
     });
 
     await group('paste guard on a plain-http page', async () => {
@@ -686,6 +770,18 @@ async function main(): Promise<void> {
       await tab.click('#link');
       await sleep(500);
       check('benign copy (a link) is untouched and shows no warning', (await readClipboard()) === 'https://example.com/some/page?x=1' && (await noUi()));
+
+      // 0.9: the "clipboard changed" check must not fire for copies that came through the hooks or from the person,
+      // even on a page that shows paste-and-run steps.
+      await tab.goto(`${site}/fake-captcha.html?show=1`);
+      await sleep(400);
+      await tab.click('#benign');
+      await sleep(2300);
+      check('benign copy on a page showing paste-and-run steps: a copy button is left alone', (await readClipboard()) === 'Hello from the SafetyCatch test page.' && (await noUi()), (await tab.ui()).modalText.slice(0, 160));
+      await tab.ev('(() => { getSelection().selectAllChildren(document.querySelector("h1")); return true; })()');
+      await tab.copy();
+      await sleep(2300);
+      check('benign copy on a page showing paste-and-run steps: Ctrl+C of selected text is left alone', (await readClipboard()) === 'Verify you are human' && (await noUi()), `${await readClipboard()} | ${(await tab.ui()).modalText.slice(0, 160)}`);
     });
 
     await group('look-alike sign-in', async () => {
@@ -833,6 +929,18 @@ async function main(): Promise<void> {
       const banner = await tab.waitUi((v) => v.bannerText.includes('This alert is fake'), 'the fake support banner');
       await tab.shot('support-banner');
       check('fake support alert: a banner on a page that says the computer is locked and gives a number', banner.modalText.trim() === '' && banner.bannerText.includes('Do not call the number'), banner.bannerText.slice(0, 200));
+      // 0.9: a keyboard lock alone (no full screen yet) is already a trap
+      await tab.click('#lock');
+      await sleep(600);
+      const lock = await tab.ev<string>('String(document.body.dataset.lock)');
+      if (lock.startsWith('refused')) {
+        results.push(`SKIP  fake support alert with a keyboard lock: ${lock}`);
+      } else {
+        const keys = await tab.waitUi((v) => v.modalText.includes('This alert is fake'), 'the fake support full-page warning (keyboard lock)');
+        check('fake support alert: a page that locks the keyboard gets the full-page warning and the keyboard is given back', keys.modalText.includes('gave the keyboard back'), keys.modalText.slice(0, 240));
+        await tab.goto(`${site}/fake-support.html`);
+        await tab.waitUi((v) => v.bannerText.includes('This alert is fake'), 'the fake support banner (again)');
+      }
       await tab.click('#scan');
       await sleep(600);
       const asked = await tab.ev<string>('String(document.body.dataset.fs)');
@@ -895,6 +1003,19 @@ async function main(): Promise<void> {
       await tab.press('Do not let it read');
       await sleep(400);
       check('ConsentFix: "Do not let it read" gives the page an empty clipboard', (await readOut()) === 'read:' && (await noUi()), await readOut());
+
+      // 0.9: the same through navigator.clipboard.read()
+      await tab.click('#copy-plain');
+      await tab.click('#read-items');
+      await sleep(800);
+      check('ConsentFix: a page reading an ordinary address as clipboard items gets it, no dialog', (await readOut()) === 'items:1:https://example.com/settings' && (await noUi()), await readOut());
+      await tab.click('#copy-code');
+      await tab.click('#read-items');
+      const items = await tab.waitUi((v) => v.modalText.includes('Do not let this page read your sign-in address'), 'the clipboard-read warning (items)');
+      check('ConsentFix: a page reading a sign-in address as clipboard items is stopped and explained', items.modalText.includes(PASTE_HOST), items.modalText.slice(0, 240));
+      await tab.press('Do not let it read');
+      await sleep(400);
+      check('ConsentFix: "Do not let it read" gives the page no clipboard items', (await readOut()) === 'items:0:' && (await noUi()), await readOut());
     });
 
     await group('fake click-Allow prompt', async () => {

@@ -26,4 +26,21 @@
       },
     );
   });
+  // 0.9: the same with navigator.clipboard.read(), which gives a list of items instead of a string
+  document.getElementById('read-items').addEventListener('click', () => {
+    const out = document.getElementById('read-out');
+    out.textContent = 'reading';
+    navigator.clipboard.read().then(
+      async (items) => {
+        let text = '';
+        for (const item of items) {
+          if (item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text();
+        }
+        out.textContent = 'items:' + items.length + ':' + text;
+      },
+      (e) => {
+        out.textContent = 'error:' + (e && e.name);
+      },
+    );
+  });
 })();

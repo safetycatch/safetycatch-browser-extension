@@ -150,6 +150,7 @@
   "support_title": "Peringatan ini palsu. Jangan telepon nomornya",
   "support_lead": "Ini halaman web biasa yang dibuat mirip peringatan dari komputer Anda. Komputer Anda tidak terkunci atau terinfeksi karenanya.",
   "support_freed": "SafetyCatch mengeluarkan halaman ini dari layar penuh agar Anda bisa menutupnya.",
+  "support_freed_keys": "SafetyCatch mengembalikan keyboard kepada Anda: tombol Esc dan pintasan lain berfungsi lagi.",
   "support_continue_hold": "Tahan: saya kenal halaman ini dan mempercayainya",
   "mod_pushLure": "Peringatan \"klik Izinkan\" palsu",
   "mod_pushLure_desc": "Memperingatkan saat halaman meminta izin mengirim notifikasi dan mengaku bahwa menekan Izinkan membuktikan Anda manusia, membuka video, atau memulai unduhan.",

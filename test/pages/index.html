@@ -9,7 +9,7 @@
 <h1>SafetyCatch test pages</h1>
 <p>Local, harmless pages for trying the extension by hand and for <code>npm run smoke</code>. Nothing here contacts the internet. See <code>docs/MANUAL_TEST.md</code>.</p>
 <ul>
-<li><a href="fake-captcha.html">Fake "verify you are human" page</a> (paste guard). Variants: <a href="fake-captcha.html?via=exec">execCommand</a>, <a href="fake-captcha.html?via=event">copy-event hijack</a>, <a href="fake-captcha.html?via=frame">fresh iframe</a>.</li>
+<li><a href="fake-captcha.html">Fake "verify you are human" page</a> (paste guard). Variants: <a href="fake-captcha.html?via=exec">execCommand</a>, <a href="fake-captcha.html?via=event">copy-event hijack</a>, <a href="fake-captcha.html?via=frame">fresh iframe</a>, <a href="fake-captcha.html?via=index">frame written as HTML</a>, <a href="fake-captcha.html?via=again">frame put back</a>, <a href="fake-captcha.html?via=popup">new window</a>. With the steps shown from the start (for checking that honest copies are left alone): <a href="fake-captcha.html?show=1">steps shown</a>.</li>
 <li><a href="lookalike-login.html">Look-alike sign-in form</a> (look-alike warning).</li>
 <li><a href="ai-chat.html">AI-chat-like editor</a> (secrets check; add <code>localhost</code> to the AI chat sites in the options first).</li>
 <li><a href="download.html">Download with a disguised name</a> (risky-download warning).</li>

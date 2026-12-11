@@ -27,6 +27,19 @@ A local page with 1,500 paragraphs and 3 iframes (four frames), median of 15 loa
 
 Earlier runs of the same test on a busier machine (README of 0.1.0) spread from -3 to +47 ms at `load`, so treat single numbers with care; the direction was the same in every after-run. The public yardstick (DebugBear's study of 5,000 extensions) is "under 50 ms of CPU"; the extension stays well inside it.
 
+## Hooking every DOM insertion: measured and dropped (2026-12-11, version 0.9.0)
+
+To hook a new frame before a page can reach it as `window[0]`, a test build wrapped 17 insertion functions (`appendChild`, `insertBefore`, `append`, `insertAdjacentHTML`, `document.write`...) and the `innerHTML` and `outerHTML` setters on eight prototypes, and watched the document for frames the HTML parser adds. `pnpm run smoke -- --load-only` on the same page as above (1,500 paragraphs added with `appendChild`, 3 iframes), headless Chrome 158, median of 15 loads, two rounds each, all in one session on a PC that was busy with other work (so the baseline is about twice the 2026-11-27 figures):
+
+| Build | `DOMContentLoaded` with the extension |
+|---|---|
+| Neither (what 0.9.0 ships) | 62.8 and 64.8 ms |
+| Insertion wrappers only | 74.4 and 72.4 ms |
+| Parser watcher only | 75.6 and 60.7 ms (too noisy to call) |
+| Both | 77.7 and 81.6 ms |
+
+Without the extension the same page took 41 to 54 ms in those rounds, a spread as large as the effect, so the comparison that counts is between the builds: about 10 ms more for the wrappers and 13 to 19 ms for both. That is three to five times the extension's whole earlier cost on this page, paid on every page for a route that the wrappers still could not close completely. 0.9.0 uses the browser's `clipboardchange` event instead, which adds one event listener and no work during page load.
+
 ## What runs at every service-worker wake
 
 Chrome stops the worker after 30 seconds without events and runs `background.js` from the top on the next wake. Evaluating its top level (the bundled engine, the rule tables and the listener wiring) once in a fresh V8 context with a stub `chrome` object, eight times each: **about 26 to 32 ms before and after** (528 KB before, 529 KB after: the sub-frame relay added about 1 KB). The engine's own lazy rule compilation (engine 0.1.1) keeps this low; nothing in this clean-up changed it. The real-browser test reports a warm worker answering in about 4 ms.

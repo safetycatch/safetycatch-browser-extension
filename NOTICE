@@ -8,7 +8,7 @@ listed below. The source tree itself contains no third-party code.
 Third-party components bundled into background.js
 --------------------------------------------------
 
-safetycatch-engine 0.1.0 (sibling project of the SafetyCatch suite)
+safetycatch-engine 0.1.28 (sibling project of the SafetyCatch suite)
   Copyright 2026 The SafetyCatch Authors
   License: Apache-2.0 (code) and CC-BY-4.0 (detection rules and data)
   https://creativecommons.org/licenses/by/4.0/

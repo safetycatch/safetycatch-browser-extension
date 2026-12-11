@@ -150,6 +150,7 @@
   "support_title": "Cette alerte est fausse. N’appelez pas le numéro",
   "support_lead": "C’est une page web ordinaire faite pour ressembler à un avertissement de votre ordinateur. Votre ordinateur n’est ni bloqué ni infecté à cause d’elle.",
   "support_freed": "SafetyCatch a sorti la page du plein écran pour que vous puissiez la fermer.",
+  "support_freed_keys": "SafetyCatch vous a rendu le clavier : la touche Échap et les autres raccourcis fonctionnent de nouveau.",
   "support_continue_hold": "Maintenez : je connais cette page et je lui fais confiance",
   "mod_pushLure": "Alerte « cliquez sur Autoriser » piégée",
   "mod_pushLure_desc": "Prévient quand une page demande à vous envoyer des notifications et prétend qu'appuyer sur Autoriser prouve que vous êtes humain, ouvre une vidéo ou lance un téléchargement.",
