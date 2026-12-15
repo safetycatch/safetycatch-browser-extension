@@ -708,7 +708,10 @@ export function createCore(deps: CoreDeps) {
     if (!settings.modules.downloads) return false;
     const url = item.finalUrl || item.url || '';
     const referrer = item.referrer ?? '';
-    if (isTrusted(settings, pageUrl, referrer)) return false;
+    // 0.11.0: trust comes only from the download itself (the page that started it, or the file's own address when
+    // there is no referrer). The active tab can be any other site the person trusts, while a background tab
+    // starts the download (third audit).
+    if (isTrusted(settings, referrer !== '' ? referrer : url)) return false;
     const name = downloadName(item.filename, url);
     if (name === '') return false;
     const verdict = judgeDownload(name, { url, referrer, pageUrl });

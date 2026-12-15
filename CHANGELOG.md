@@ -4,6 +4,27 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-15
+
+Fixes from the third audit (a multi-agent review of the code against attacks seen in 2026), rebuilt with detection engine 0.1.33.
+
+### Fixed
+
+- **Commands the engine rates high no longer skip the check.** The cheap pre-filter in the page let some copied commands through without asking the engine: a WebClient download followed by `start x.exe` on the next line, `& (gcm *ke-E*)` wildcard calls, `Start-BitsTransfer`, `hh` with a web address, copying into Chrome's `Secure Preferences`, `winget install` of a remote-access tool, `installutil`, `[System.Net.Http.HttpClient]::` calls, and options written with an en dash. The pre-filter now knows these names and shapes, and a new test sends each probe through both the pre-filter and the engine and fails when the engine rates one medium or higher and the pre-filter would have dropped it.
+- **A copy handler that writes with `clipboardData.items.add()` is seen.** Only `setData` was watched, so a page that put a command on the clipboard with `items.add(text, 'text/plain')` and stopped the event left only the page-text backstop (which is missing in Firefox and on plain-http pages). `DataTransferItemList.prototype.add` is now hooked in every frame like `setData`.
+- **Secrets that the AI-chat check missed.** The paste pre-filter did not pass bearer tokens in an `Authorization` header (for example inside a "Copy as cURL" request), Slack webhook addresses, Google `ya29.` and `GOCSPX-` values, Stripe `whsec_` secrets, newer GitLab token prefixes, Slack `xapp-` tokens and AWS `ABIA`/`ACCA` keys to the engine. It does now, and a test checks the same parity as for commands.
+- **A trusted site in the active tab no longer turns the download check off.** Trust was decided from the active tab as well as from the page that started the download, so a background tab could start a download while the person looked at their webmail and nothing was checked. Trust now comes only from the page that started the download, or from the file's own address when there is no referrer.
+
+### Changed
+
+- Engine 0.1.33 (through 0.1.31 and 0.1.32): an install command from an address that only uses a project's name (`claude-code-macos.example.com`) is high instead of medium; a download whose address is rebuilt when the command runs is high; a CAPTCHA product name or a checking word with a number in a comment at the end of a command counts as a disguise; `%comspec% /c` counts as starting a shell; quoted and absolute-path shells after a pipe, `ruby -e`/`node -e` with `$(curl …)`, line continuations, download-then-run of a saved file, and `& (gcm *ke-E*)` wildcard calls are caught; accents laid over Latin letters no longer hide words from the rules.
+- The paste guard's pre-filter now passes `applescript://` links to the engine. Such a link opens Script Editor on a Mac with a script filled in; the engine decodes the script and checks it (medium for the link alone, high or above when the script downloads and runs something).
+- The size budget of the sub-frame script is 32 KB (was 30 KB): the wider pre-filter added about 300 bytes.
+
+### Checked
+
+- 340 unit tests (5 in `test/engine-0.1.31.test.ts`, 3 in `test/audit-0.11.test.ts`, 2 more for `items.add` and downloads).
+
 ## [0.10.1] - 2026-12-15
 
 Rebuilt with detection engine 0.1.29.

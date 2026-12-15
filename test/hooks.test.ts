@@ -197,6 +197,29 @@ test('setData: plain-text formats are reported, others are not, and the call sti
   );
 });
 
+test('clipboardData.items.add (0.11.0): plain text is reported like setData, files and other types are not', () => {
+  const r = rig();
+  const items = r.newItemList();
+  const sneaky = { toString: () => 'text from an object' };
+  items.add('from items.add', 'text/plain');
+  items.add(sneaky, 'TEXT');
+  items.add('<b>x</b>', 'text/html');
+  items.add({ name: 'file' });
+  assert.deepEqual(r.data, [
+    ['items:text/plain', 'from items.add'],
+    ['items:TEXT', 'text from an object'],
+    ['items:text/html', '<b>x</b>'],
+    ['items:undefined', '[object Object]'],
+  ]);
+  assert.deepEqual(
+    r.messages.map((m) => [m.kind, m.text]),
+    [
+      ['s', 'from items.add'],
+      ['s', 'text from an object'],
+    ],
+  );
+});
+
 test('execCommand copy/cut: start and end are reported with the selected text', () => {
   const r = rig();
   r.document.selected = 'hidden textarea content';

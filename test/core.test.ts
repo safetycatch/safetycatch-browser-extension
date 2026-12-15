@@ -544,6 +544,16 @@ test('downloads: ordinary files, a disabled protection and trusted sites do not 
   assert.equal(await trusted.core.downloadSeen(risky, 'https://mail.example/inbox'), false);
 });
 
+test('downloads 0.11.0: a trusted active tab does not switch the check off for a download another page started', async () => {
+  const trusted = harness({}, { [SETTINGS_KEY]: { allowlist: [{ pattern: 'trusted.example', addedAt: 1, expiresAt: null }] } });
+  const fromElsewhere = { id: 9, url: 'https://files.example/get/Invoice_2026.pdf.js', referrer: 'https://untrusted.example/', filename: '' };
+  assert.equal(await trusted.core.downloadSeen(fromElsewhere, 'https://trusted.example/inbox'), true);
+  const fromTrusted = { ...fromElsewhere, id: 10, referrer: 'https://trusted.example/a' };
+  assert.equal(await trusted.core.downloadSeen(fromTrusted, 'https://untrusted.example/'), false, 'the page that started it is trusted');
+  const noReferrer = { id: 11, url: 'https://trusted.example/get/tool.pdf.js', referrer: '', filename: '' };
+  assert.equal(await trusted.core.downloadSeen(noReferrer, ''), false, 'no referrer: the file\'s own site decides');
+});
+
 test('downloads: the real file name, when it arrives later, is judged too', async () => {
   const h = harness();
   const item = { id: 8, url: 'https://files.example/download?id=8', filename: '' };

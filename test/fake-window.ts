@@ -53,6 +53,7 @@ export interface FakeWindow {
   clipboard: Any;
   newItem(text: string, type?: string): Any;
   newDataTransfer(): Any;
+  newItemList(): Any;
   target: FakeTarget;
   /** Notification permission state and the calls that reached the "browser". */
   notify: { permission: string; requests: number; subscribes: number };
@@ -145,6 +146,11 @@ export function makeFakeWindow(): FakeWindow {
       data.push([format, value]);
     }
   }
+  class DataTransferItemList {
+    add(value: unknown, type?: string): void {
+      data.push([`items:${String(type)}`, String(value)]);
+    }
+  }
 
   const notify = { permission: 'default', requests: 0, subscribes: 0 };
   class Notification {
@@ -163,10 +169,10 @@ export function makeFakeWindow(): FakeWindow {
     }
   }
 
-  Object.assign(w, { Notification, PushManager, Reflect, Object, CustomEvent, Event, EventTarget: FakeTarget, Promise, setTimeout, String, Function, Symbol, WeakSet, Blob, Clipboard, ClipboardItem, Document, Selection, Keyboard, DataTransfer });
+  Object.assign(w, { Notification, PushManager, Reflect, Object, CustomEvent, Event, EventTarget: FakeTarget, Promise, setTimeout, String, Function, Symbol, WeakSet, Blob, Clipboard, ClipboardItem, Document, Selection, Keyboard, DataTransfer, DataTransferItemList });
   const clipboard = new Clipboard();
   const document = new Document();
   w.navigator = { clipboard, keyboard: new Keyboard() };
   w.document = document;
-  return { w, written, executed, data, document, clipboard, newItem: (text, type = 'text/plain') => new ClipboardItem(text, type), newDataTransfer: () => new DataTransfer(), target, notify, keyboard };
+  return { w, written, executed, data, document, clipboard, newItem: (text, type = 'text/plain') => new ClipboardItem(text, type), newDataTransfer: () => new DataTransfer(), newItemList: () => new DataTransferItemList(), target, notify, keyboard };
 }

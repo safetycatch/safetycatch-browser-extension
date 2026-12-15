@@ -40,7 +40,7 @@ This document describes what safetycatch-browser-extension protects, who attacks
 
 ### Getting around the clipboard hooks ("hook bypass")
 
-The hooks wrap `Clipboard.prototype.writeText` and `write`, `Document.prototype.execCommand` (copy and cut) and `DataTransfer.prototype.setData`, in every frame, at `document_start`, including `about:blank`, `srcdoc`, `blob:` and `data:` frames (`match_about_blank`, `match_origin_as_fallback`).
+The hooks wrap `Clipboard.prototype.writeText` and `write`, `Document.prototype.execCommand` (copy and cut) `DataTransfer.prototype.setData` and `DataTransferItemList.prototype.add` (since 0.11.0; a copy handler can put text on the clipboard with either), in every frame, at `document_start`, including `about:blank`, `srcdoc`, `blob:` and `data:` frames (`match_about_blank`, `match_origin_as_fallback`).
 
 | Attempt | What happens |
 |---|---|

@@ -420,6 +420,34 @@ export function installHooks(w: Any): void {
       },
     }).setData;
 
+  /**
+   * 0.11.0: clipboardData.items.add(text, 'text/plain') puts text on the clipboard in a copy handler exactly like
+   * setData, and a page that also stops the event hid the write completely (third audit). With two arguments the
+   * browser always takes the text form, so the text is turned into a string once, here, and that string is used.
+   */
+  const makeItemsAdd = (orig: Any): Any =>
+    ({
+      add(this: Any, data: Any, type: Any): Any {
+        if (arguments.length < 2 || passive || up === '') return apply(orig, this, arguments as Any);
+        let d: string;
+        let t: string;
+        try {
+          d = '' + data;
+          t = '' + type;
+        } catch {
+          return apply(orig, this, arguments as Any);
+        }
+        const result = apply(orig, this, [d, t]);
+        try {
+          const kind = apply(lower, t, []);
+          if (kind === 'text/plain' || kind === 'text') send('s', 0, d);
+        } catch {
+          // ignore
+        }
+        return result;
+      },
+    }).add;
+
   /** The browser will show its permission prompt only while the choice is still open. */
   const permissionOpen = (): boolean => {
     try {
@@ -541,6 +569,7 @@ export function installHooks(w: Any): void {
     hook(clipProto, 'read', makeRead, own);
     hook(key.prototype, 'execCommand', makeExec, own);
     hook(r.DataTransfer && r.DataTransfer.prototype, 'setData', makeSetData, own);
+    hook(r.DataTransferItemList && r.DataTransferItemList.prototype, 'add', makeItemsAdd, own);
     hook(r.Notification, 'requestPermission', (orig) => makePermission(orig, 'requestPermission'), own);
     hook(r.PushManager && r.PushManager.prototype, 'subscribe', (orig) => makePermission(orig, 'subscribe'), own);
     hookFrameClass(r.HTMLIFrameElement);

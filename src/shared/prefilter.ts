@@ -15,14 +15,22 @@ import { clip, hasHidden } from './text.ts';
 const MAX_SCAN = 20_000;
 
 const SINGLE_URL_RE = /^https?:\/\/[^\s"'<>`|;&$(){}\\^]{1,2000}$/i;
-/** Shell operators, UNC and drive paths, environment variables, option flags. */
-const SHELL_CHARS_RE = /[|;`$<>^]|&&|\\\\|\b[a-z]:\\|%[a-z_][a-z0-9_]{1,40}%|\s-{1,2}[a-z]|\s\/[a-z]\b/i;
-/** Program names that are rare in ordinary prose. */
+/**
+ * Shell operators, UNC and drive paths, environment variables, option flags (also written with an en or em dash,
+ * which PowerShell accepts), the PowerShell call operator at the start of a line, and .NET static calls.
+ */
+const SHELL_CHARS_RE =
+  /[|;`$<>^]|&&|\\\\|\b[a-z]:\\|%[a-z_][a-z0-9_]{1,40}%|\s[-\u2013\u2014\u2015]{1,2}[a-z]|\s\/[a-z]\b|(?:^|\n)[ \t]*(?:&[ \t]*[('"$.\\]|\.[ \t]*\(|\.\\)|\]::[a-z]/i;
+/**
+ * Program and API names that are rare in ordinary prose. 0.11.0: widened after the third audit found commands the
+ * engine rates high that never reached it (WebClient downloads, BITS, gcm wildcards, hh, installutil, Secure
+ * Preferences sideloading, remote-access installs). A test runs every one of those through the engine as well.
+ */
 const COMMAND_WORD_RE =
-  /(?:^|[^a-z0-9])(?:powershell|pwsh|cmd|mshta|rundll32|regsvr32|certutil|bitsadmin|msiexec|wscript|cscript|conhost|forfiles|schtasks|wmic|curl|wget|bash|zsh|osascript|python3?|perl|iex|iwr|irm|invoke-[a-z]{3,20}|start-process|saps|explorer|nslookup|finger|tftp|base64|xattr|chmod|sudo|launchctl)(?:\.exe)?(?![a-z0-9])/i;
+  /(?:^|[^a-z0-9])(?:powershell|pwsh|cmd|mshta|rundll32|regsvr32|certutil|bitsadmin|msiexec|wscript|cscript|conhost|forfiles|schtasks|wmic|curl|wget|bash|zsh|osascript|python3?|perl|iex|iwr|irm|invoke-[a-z]{3,20}|start-process|saps|explorer|nslookup|finger|tftp|base64|xattr|chmod|sudo|launchctl|new-object|net\.webclient|webclient|httpclient|download(?:string|file|data)|start-bitstransfer|gcm|get-command|get-alias|hh|installutil|regasm|regsvcs|syncappvpublishingserver|mavinject|pcalua|odbcconf|cmstp|cmdkey|msbuild|winget|choco|secure preferences|load-extension|anydesk|teamviewer|screenconnect|rustdesk|ultraviewer)(?:\.exe|\.vbs)?(?![a-z0-9])|\bstart\s+(?:"[^"\n]{0,80}"\s+)?[^\s"'|&;]{1,120}\.(?:exe|msi|hta|lnk|bat|cmd|vbs|js|jse|wsf|scr|ps1|chm|cpl)\b/i;
 const BLOB_RE = /[A-Za-z0-9+/]{80}/;
 const PADDING_RE = / {20}/;
-const SCHEME_RE = /\b(?:file|search-ms|ms-[a-z]{2,20}|javascript|vbscript|data):/i;
+const SCHEME_RE = /\b(?:file|search-ms|ms-[a-z]{2,20}|javascript|vbscript|data|applescript):/i;
 
 /**
  * Does copied text need a real check? False only for text that is clearly not
@@ -55,13 +63,20 @@ export function looksRunnable(text: unknown): boolean {
 const SECRET_HINT_RE = new RegExp(
   [
     '-----BEGIN [A-Z ]{0,30}PRIVATE KEY',
-    '\\bA[KS]IA[0-9A-Z]{12}',
+    '\\bA(?:KIA|SIA|BIA|CCA)[0-9A-Z]{12}',
     '\\bgh[pousr]_[A-Za-z0-9]{20}',
     '\\bgithub_pat_',
-    '\\bglpat-',
+    '\\bgl(?:pat|dt|rt|ptt|cbt|oas|ft|imt|agent|soat)-',
     '\\bsk-[A-Za-z0-9_-]{16}',
     '\\b[sr]k_live_',
-    '\\bxox[abeprs]-',
+    '\\bxox[a-z]-',
+    '\\bxapp-',
+    'hooks\\.slack\\.com/(?:services|workflows|triggers)/',
+    '\\bbearer\\s+[A-Za-z0-9._~+/=-]{16}',
+    'authorization\\b["\']?\\s{0,3}[:=]',
+    '\\bya29\\.',
+    '\\bGOCSPX-',
+    '\\bwhsec_',
     '\\bSG\\.[A-Za-z0-9_-]{10}',
     '\\bnpm_[A-Za-z0-9]{20}',
     '\\bpypi-',
