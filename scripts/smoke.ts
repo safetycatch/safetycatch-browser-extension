@@ -1216,6 +1216,11 @@ async function main(): Promise<void> {
         text = await tab.ev<string>('document.body.innerText');
       }
       check('popup: shows protections and recent warnings', text.includes('Protections') && text.includes('Recent warnings') && text.includes('localhost'), text.slice(0, 300));
+      // 0.12.0: unticking a protection asks for a hold and leaves it on until the hold is done.
+      const offAsk = await tab.ev<string>(
+        `(async () => { const box = document.querySelector('#modules input'); box.click(); await new Promise((r) => setTimeout(r, 300)); const ask = document.querySelector('.off-confirm'); const all = await chrome.storage.local.get(null); const still = box.checked && (all.settings?.modules?.pasteGuard ?? true) !== false; ask?.querySelector('button.plain')?.click(); return JSON.stringify({ ask: !!ask, still, gone: !document.querySelector('.off-confirm') }); })()`,
+      );
+      check('popup: switching a protection off asks for a hold and changes nothing until then', offAsk === JSON.stringify({ ask: true, still: true, gone: true }), offAsk);
       const stored = await tab.ev<string>('chrome.storage.local.get(null).then((all) => JSON.stringify(all))');
       const parsed = JSON.parse(stored) as { history?: Array<Record<string, unknown>> };
       const keysOk = (parsed.history ?? []).every((e) => Object.keys(e).sort().join(',') === 'a,d,l,m,r,t');

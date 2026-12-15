@@ -67,7 +67,7 @@ ul{margin:4px 0;padding-inline-start:22px}
 li{font-size:16px;margin:3px 0}
 details{margin:2px 0 0}
 summary{cursor:pointer;font-size:16px;font-weight:700;color:#1d4ed8;padding:6px 0;margin-top:8px}
-summary:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+summary:focus-visible{outline:3px solid #0b57d0;outline-offset:2px}
 .status{font-weight:700}
 pre{direction:ltr;text-align:left;unicode-bidi:isolate;margin:6px 0;padding:10px;max-height:150px;overflow:auto;white-space:pre-wrap;word-break:break-all;background:#f3f4f6;color:#111827;border:1px solid #9ca3af;border-radius:8px;font:13px/1.45 ui-monospace,Consolas,Menlo,monospace;user-select:none;-webkit-user-select:none}
 .more{font-size:13px;color:#4b5563}
@@ -77,7 +77,7 @@ button.secondary{background:#fff;color:#1d4ed8}
 button.hold{position:relative;overflow:hidden;background:#fff;color:#7f1d1d;border-color:#7f1d1d;touch-action:none}
 button.hold .bar{position:absolute;top:0;bottom:0;inset-inline-start:0;width:0;background:rgba(127,29,29,.22)}
 button.hold .lbl{position:relative}
-button:focus-visible,input:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+button:focus-visible,input:focus-visible{outline:3px solid #0b57d0;outline-offset:2px}
 .fr{margin-top:12px;font-size:13px;color:#374151}
 .fr label{display:block;margin-top:6px}
 .fr input{font:inherit;font-size:14px;margin-inline-start:6px;padding:5px 8px;width:9em;border:1px solid #6b7280;border-radius:6px;background:#fff;color:#111827}
@@ -91,6 +91,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #f59e0b;outline-offse
 .banner p,.banner li{font-size:15px;margin:2px 0}
 .banner button{min-height:40px;padding:6px 14px;font-size:15px}
 @media (prefers-color-scheme:dark){
+summary:focus-visible,button:focus-visible,input:focus-visible{outline-color:#f59e0b}
 .card,.banner{background:#111827;color:#f9fafb}
 .head{color:#d1d5db}
 pre{background:#1f2937;color:#f9fafb;border-color:#6b7280}

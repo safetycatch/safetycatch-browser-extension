@@ -651,6 +651,8 @@ export function createCore(deps: CoreDeps) {
         return { ok: true };
       }
       case 'set-module': {
+        // 0.12.0: a protection fixed by browser policy is not written; the popup shows it as locked.
+        if ((await getEffective()).locked.includes(`modules.${req.module}`)) return { ok: false, error: 'locked' };
         const s = await getStored();
         await saveSettings({ ...s, modules: { ...s.modules, [req.module]: req.enabled } });
         return { ok: true };

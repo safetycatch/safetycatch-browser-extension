@@ -6,6 +6,7 @@
 
 import { TRUST_DURATIONS } from '../shared/allowlist.ts';
 import { MODULE_IDS } from '../shared/modules.ts';
+import { protectionStatus } from './status.ts';
 import { applyI18n, el, formatTime, holdButton, loadState, send, type Loaded } from './common.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -32,8 +33,12 @@ function render(loaded: Loaded, url: string): void {
   const site = state.site;
   if (!site.canRun) status.textContent = t('popup_cannot');
   else if (site.trust) status.textContent = site.trust.expiresAt === null ? t('popup_trusted_forever', { site: site.host }) : t('popup_trusted', { site: site.host, date: formatTime(site.trust.expiresAt, state.locale) });
-  else status.textContent = t('popup_on', { site: site.host });
-  status.className = site.canRun && !site.trust ? 'status on' : 'status off';
+  else {
+    const line = protectionStatus(state.settings.modules);
+    status.textContent =
+      line.key === 'popup_all_off' ? t('popup_all_off') : line.key === 'popup_some_off' ? t('popup_some_off', { site: site.host, n: line.params.n, total: line.params.total }) : t('popup_on', { site: site.host });
+  }
+  status.className = site.canRun && !site.trust && protectionStatus(state.settings.modules).on ? 'status on' : 'status off';
 
   const modules = $('modules');
   modules.replaceChildren();
@@ -42,8 +47,40 @@ function render(loaded: Loaded, url: string): void {
     const box = el('input');
     box.type = 'checkbox';
     box.checked = state.settings.modules[id];
+    if (state.locked.includes(`modules.${id}`)) {
+      // 0.12.0: set by browser policy; the options page already showed this, the popup let people click it.
+      box.disabled = true;
+      label.classList.add('locked');
+      label.title = t('opt_locked');
+    }
     box.addEventListener('change', () => {
-      void send({ type: 'set-module', module: id, enabled: box.checked }).then(refresh);
+      if (box.checked) {
+        void send({ type: 'set-module', module: id, enabled: true }).then(refresh);
+        return;
+      }
+      // 0.12.0: switching a protection off takes a hold, like trusting a site. Remote-support scammers tell people to
+      // untick these, and one click was easier than the warning it switches off.
+      box.checked = true;
+      if (label.nextElementSibling?.classList.contains('off-confirm')) return;
+      const confirm = el('div', undefined, 'off-confirm');
+      confirm.setAttribute('role', 'group');
+      const hold = el('button');
+      hold.type = 'button';
+      hold.append(el('span', t('popup_off_hold'), 'lbl'));
+      holdButton(hold, () => {
+        void send({ type: 'set-module', module: id, enabled: false }).then(refresh);
+      });
+      const cancel = el('button', t('btn_cancel'), 'plain');
+      cancel.type = 'button';
+      cancel.addEventListener('click', () => {
+        confirm.remove();
+        box.focus();
+      });
+      const row = el('div', undefined, 'row');
+      row.append(cancel);
+      confirm.append(el('p', t('popup_off_warn'), 'hint'), hold, row);
+      label.after(confirm);
+      hold.focus();
     });
     label.append(box, el('span', t(`mod_${id}`)));
     modules.append(label);

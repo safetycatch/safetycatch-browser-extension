@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-15
+
+Design fixes from the third audit's design review.
+
+### Changed
+
+- **The popup says when protections are off.** It said "Protection is on" even when every protection had been switched off, which is what a remote-support scammer asks people to do. It now says how many of the nine are off ("Protection is on for example.com, but 2 of 9 protections are switched off"), or "All protections are switched off", with the warning colour, in all eight languages.
+- **Switching a protection off in the popup takes a hold**, like trusting a site, with the note that someone asking you to do this is a warning sign. Switching one on is still one click.
+- **Switches fixed by browser policy are shown as locked in the popup** (as on the settings page) and the service worker no longer writes them.
+- **Focus rings can be seen on white.** The amber ring was 2.15:1 on the white warning card; light mode now uses blue (6.4:1) and dark mode keeps amber (8.3:1), on the warning pages and the extension's own pages (WCAG 1.4.11).
+- Larger targets in the popup and settings: 24 px checkboxes, 44 px buttons.
+
+### Checked
+
+- 344 unit tests (4 new in `test/design-0.12.test.ts`), 78 browser checks (one new: unticking a protection asks for a hold and changes nothing until it is done).
+
 ## [0.11.0] - 2026-12-15
 
 Fixes from the third audit (a multi-agent review of the code against attacks seen in 2026), rebuilt with detection engine 0.1.33.
