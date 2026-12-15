@@ -1,6 +1,8 @@
 // Copyright 2026 The SafetyCatch Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import { isModuleId, MODULE_IDS, type ModuleId } from './modules.ts';
+
 /** A site the person chose to trust. Warnings are switched off there until `expiresAt`. */
 export interface TrustEntry {
   /** Host name (`example.com`) or wildcard (`*.example.com`: the site and all its sub-sites). */
@@ -8,6 +10,16 @@ export interface TrustEntry {
   addedAt: number;
   /** Milliseconds since the epoch, or null for "until I remove it". */
   expiresAt: number | null;
+  /**
+   * 0.13.0: the protections this trust switches off. Absent means all of them, which is what every entry stored
+   * before 0.13.0 meant, so old entries keep their meaning.
+   */
+  modules?: ModuleId[];
+}
+
+/** True when `entry` switches off `module` (or, with no module given, any protection at all). */
+function coversModule(entry: TrustEntry, module?: ModuleId): boolean {
+  return module === undefined || entry.modules === undefined || entry.modules.includes(module);
 }
 
 export const MAX_TRUST_ENTRIES = 200;
@@ -85,20 +97,34 @@ export function isExpired(entry: TrustEntry, now: number): boolean {
   return entry.expiresAt !== null && entry.expiresAt <= now;
 }
 
-/** The live (not expired) entry that covers `host`, if any. */
-export function findTrust(host: string | null | undefined, list: readonly TrustEntry[], now: number): TrustEntry | undefined {
+/**
+ * The live (not expired) entry that covers `host`, if any. With `module`, only an entry that switches that protection
+ * off counts: trusting a site for sign-in warnings leaves its paste guard on.
+ */
+export function findTrust(host: string | null | undefined, list: readonly TrustEntry[], now: number, module?: ModuleId): TrustEntry | undefined {
   if (!host) return undefined;
-  return list.find((e) => !isExpired(e, now) && matchesPattern(host, e.pattern));
+  return list.find((e) => !isExpired(e, now) && matchesPattern(host, e.pattern) && coversModule(e, module));
 }
 
 export function pruneExpired(list: readonly TrustEntry[], now: number): TrustEntry[] {
   return list.filter((e) => !isExpired(e, now));
 }
 
-/** Add or refresh an entry. Expired entries are dropped; the list is capped (oldest removed first). */
-export function addTrust(list: readonly TrustEntry[], pattern: string, now: number, durationMs: number | null): TrustEntry[] {
+/**
+ * Add or refresh an entry. Expired entries are dropped; the list is capped (oldest removed first).
+ * `modules` null or absent = all protections. Trusting one more protection on a site that already has a narrow
+ * entry adds it to that entry; "all" replaces it.
+ */
+export function addTrust(list: readonly TrustEntry[], pattern: string, now: number, durationMs: number | null, modules?: readonly ModuleId[] | null): TrustEntry[] {
+  const live = pruneExpired(list, now);
+  const old = live.find((e) => e.pattern === pattern);
   const entry: TrustEntry = { pattern, addedAt: now, expiresAt: durationMs === null ? null : now + Math.max(0, durationMs) };
-  const rest = pruneExpired(list, now).filter((e) => e.pattern !== pattern);
+  if (modules) {
+    const joined = new Set<ModuleId>(old ? (old.modules ?? MODULE_IDS) : []);
+    for (const m of modules) joined.add(m);
+    if (joined.size < MODULE_IDS.length) entry.modules = MODULE_IDS.filter((m) => joined.has(m));
+  }
+  const rest = live.filter((e) => e.pattern !== pattern);
   return [...rest, entry].slice(-MAX_TRUST_ENTRIES);
 }
 
@@ -119,6 +145,12 @@ export function sanitizeTrustList(raw: unknown, now: number): TrustEntry[] {
     const exp = r['expiresAt'];
     const expiresAt = exp === null || exp === undefined ? null : typeof exp === 'number' && Number.isFinite(exp) ? exp : now;
     const entry: TrustEntry = { pattern, addedAt, expiresAt };
+    // A malformed module list must not widen the trust to "all": drop the entry instead.
+    if (r['modules'] !== undefined) {
+      const mods = Array.isArray(r['modules']) ? MODULE_IDS.filter((m) => (r['modules'] as unknown[]).includes(m)) : [];
+      if (mods.length === 0 || !(r['modules'] as unknown[]).every(isModuleId)) continue;
+      if (mods.length < MODULE_IDS.length) entry.modules = mods;
+    }
     if (!isExpired(entry, now)) out.set(pattern, entry);
   }
   return [...out.values()].slice(-MAX_TRUST_ENTRIES);

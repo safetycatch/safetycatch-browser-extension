@@ -136,7 +136,7 @@ test('background: WhatsApp\'s own site, honest pages, frames, trusted sites and 
   await none('Enter the 6-digit code we sent to your phone to sign in. Your bank may ask you to confirm the payment in its app.', from('https://shop.example/'));
   await none(LINK_PAGE, from('https://photo-share.example/', 1, 4));
   await none(LINK_PAGE, from('chrome://newtab/'));
-  await h.core.handlePage({ type: 'add-trust', pattern: 'photo-share.example', duration: 'hour' });
+  await h.core.handlePage({ type: 'add-trust', pattern: 'photo-share.example', duration: 'hour', scope: 'all' });
   await none(LINK_PAGE);
   const off = harness();
   await off.core.handlePage({ type: 'set-module', module: 'codeRelay', enabled: false });

@@ -10,8 +10,10 @@ import { auditExtensions, type AuditItem } from '../shared/ext-audit.ts';
 import { HISTORY_CAP } from '../shared/history.ts';
 import type { Translate } from '../shared/i18n.ts';
 import { MODULE_IDS } from '../shared/modules.ts';
+import type { TrustScope } from '../shared/protocol.ts';
 import { DEFAULT_AI_SITES, exportSettings, LANGUAGE_CHOICES, MAX_IMPORT_CHARS, type Settings } from '../shared/settings.ts';
 import { applyI18n, el, formatTime, loadState, send, type Loaded } from './common.ts';
+import { trustScopeText } from './status.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const LANGUAGE_NAMES: Readonly<Record<string, string>> = { en: 'English', es: 'Español', fr: 'Français', pt: 'Português', ar: 'العربية', hi: 'हिन्दी', ur: 'اردو', id: 'Bahasa Indonesia' };
@@ -156,7 +158,7 @@ function render(loaded: Loaded): void {
       void send({ type: 'remove-trust', pattern: entry.pattern }).then(refresh);
     });
     const until = entry.expiresAt === null ? t('opt_trust_forever') : t('opt_trust_expires', { date: formatTime(entry.expiresAt, state.locale) });
-    item.append(el('code', entry.pattern), el('span', ` — ${until} `), remove);
+    item.append(el('code', entry.pattern), el('span', ` — ${trustScopeText(entry, t)} — ${until} `), remove);
     list.append(item);
   }
   const duration = $<HTMLSelectElement>('trust-duration');
@@ -169,6 +171,16 @@ function render(loaded: Loaded): void {
     }
   }
   for (const option of duration.options) option.textContent = t(`dur_${option.value}`);
+  const scope = $<HTMLSelectElement>('trust-scope');
+  if (scope.options.length === 0) {
+    for (const value of [...MODULE_IDS, 'all']) {
+      const option = el('option');
+      option.value = value;
+      option.selected = value === 'lookalike';
+      scope.append(option);
+    }
+  }
+  for (const option of scope.options) option.textContent = option.value === 'all' ? t('trust_scope_all') : t('trust_scope_only', { name: t(`mod_${option.value}`) });
 
   const language = $<HTMLSelectElement>('language');
   language.replaceChildren();
@@ -214,7 +226,7 @@ function render(loaded: Loaded): void {
   $<HTMLFormElement>('trust-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const input = $<HTMLInputElement>('trust-input');
-    void send<{ ok: boolean }>({ type: 'add-trust', pattern: input.value, duration: duration.value }).then(async (r) => {
+    void send<{ ok: boolean }>({ type: 'add-trust', pattern: input.value, duration: duration.value, scope: $<HTMLSelectElement>('trust-scope').value as TrustScope }).then(async (r) => {
       if (r && r.ok) {
         input.value = '';
         await refresh();

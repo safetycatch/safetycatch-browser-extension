@@ -241,8 +241,9 @@ export function createCore(deps: CoreDeps) {
 
   const localized = (v: Verdict, locale: string): Verdict => safe(() => engine.localize(v, locale)) ?? v;
 
-  function isTrusted(settings: Settings, ...urls: Array<string | undefined>): boolean {
-    return urls.some((u) => findTrust(hostOf(u), settings.allowlist, deps.now()) !== undefined);
+  /** 0.13.0: trust is per protection; an entry without a module list covers them all. */
+  function isTrusted(settings: Settings, module: ModuleId, ...urls: Array<string | undefined>): boolean {
+    return urls.some((u) => findTrust(hostOf(u), settings.allowlist, deps.now(), module) !== undefined);
   }
 
   /** Site name stored in "recent warnings": the registrable domain when there is one. */
@@ -319,7 +320,7 @@ export function createCore(deps: CoreDeps) {
 
   async function checkClipboard(req: Extract<ContentRequest, { type: 'check-clipboard' }>, sender: Sender): Promise<ClipboardReply> {
     const settings = await getSettings();
-    if (!settings.modules.pasteGuard || isTrusted(settings, sender.tabUrl)) return { action: 'allow' };
+    if (!settings.modules.pasteGuard || isTrusted(settings, 'pasteGuard', sender.tabUrl)) return { action: 'allow' };
     const command = req.text === '' ? null : safe(() => engine.analyzeCommand(req.text));
     const known = { command: req.text === '' ? ('safe' as const) : levelOf(command), source: req.source, runnable: looksRunnable(req.text), tampered: req.tampered };
     // Reading the page's instructions is by far the slowest step (the engine compiles its page rules the
@@ -369,7 +370,7 @@ export function createCore(deps: CoreDeps) {
   async function checkLogin(req: Extract<ContentRequest, { type: 'check-login' }>, sender: Sender): Promise<LoginReply> {
     const settings = await getSettings();
     const url = sender.tabUrl;
-    if (!settings.modules.lookalike || !isHttpUrl(url) || isTrusted(settings, url)) return { ui: 'none' };
+    if (!settings.modules.lookalike || !isHttpUrl(url) || isTrusted(settings, 'lookalike', url)) return { ui: 'none' };
     const referrer = req.referrer || nav.referrerCandidates(await navFor(sender), sender.tabId, url)[0];
     const verdict = safe(() => engine.analyzeUrl(url, { pageTitle: req.title, pageText: req.pageText, hasPasswordField: true, referrer }));
     let ui = decideLogin(levelOf(verdict), verdict?.findings[0]?.severity ?? 'safe');
@@ -387,7 +388,7 @@ export function createCore(deps: CoreDeps) {
   async function checkAuth(req: Extract<ContentRequest, { type: 'check-auth' }>, sender: Sender): Promise<AuthReply> {
     const settings = await getSettings();
     const url = sender.tabUrl;
-    if (!settings.modules.authFlow || !isHttpUrl(url) || isTrusted(settings, url)) return { ui: 'none' };
+    if (!settings.modules.authFlow || !isHttpUrl(url) || isTrusted(settings, 'authFlow', url)) return { ui: 'none' };
     const state = await navFor(sender);
     const candidates = [req.referrer, ...nav.referrerCandidates(state, sender.tabId, url)].filter((r, i, all) => isHttpUrl(r) && all.indexOf(r) === i).slice(0, 6);
     // The engine judges one referrer at a time: try each page that led here and keep the most serious result.
@@ -443,7 +444,7 @@ export function createCore(deps: CoreDeps) {
     const settings = await getSettings();
     const url = sender.tabUrl;
     const host = hostOf(url);
-    if (!settings.modules.authFlow || !isHttpUrl(url) || !host || isTrusted(settings, url)) return { ui: 'none' };
+    if (!settings.modules.authFlow || !isHttpUrl(url) || !host || isTrusted(settings, 'authFlow', url)) return { ui: 'none' };
     const pointed = isDeviceUrlCandidate(req.target);
     await memory
       .run(async () => {
@@ -465,7 +466,7 @@ export function createCore(deps: CoreDeps) {
   async function checkPage(req: Extract<ContentRequest, { type: 'check-page' }>, sender: Sender): Promise<PageReply> {
     const settings = await getSettings();
     const url = sender.tabUrl;
-    if (!settings.modules.platformLure || !isHttpUrl(url) || isTrusted(settings, url)) return { ui: 'none' };
+    if (!settings.modules.platformLure || !isHttpUrl(url) || isTrusted(settings, 'platformLure', url)) return { ui: 'none' };
     const meta = safe(() => engine.analyzeUrl(url))?.meta;
     const platform = meta && typeof meta['platform'] === 'string' ? meta['platform'] : '';
     if (!platform) return { ui: 'none' };
@@ -483,7 +484,7 @@ export function createCore(deps: CoreDeps) {
   async function checkSupport(req: Extract<ContentRequest, { type: 'check-support' }>, sender: Sender): Promise<SupportReply> {
     const settings = await getSettings();
     const url = sender.tabUrl;
-    if (!settings.modules.supportScam || !isHttpUrl(url) || isTrusted(settings, url)) return { ui: 'none' };
+    if (!settings.modules.supportScam || !isHttpUrl(url) || isTrusted(settings, 'supportScam', url)) return { ui: 'none' };
     const page = safe(() => engine.analyzePageText(req.pageText, { url }));
     if (!page) return { ui: 'none' };
     const isSupportScam = page.findings.some((f) => f.ruleId === 'page.combo.support-scam');
@@ -499,7 +500,7 @@ export function createCore(deps: CoreDeps) {
   async function checkPush(req: Extract<ContentRequest, { type: 'check-push' }>, sender: Sender): Promise<PushReply> {
     const settings = await getSettings();
     const url = sender.tabUrl;
-    if (!settings.modules.pushLure || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, url)) return { ui: 'none' };
+    if (!settings.modules.pushLure || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, 'pushLure', url)) return { ui: 'none' };
     // The content script already looked; the text is checked again here because the page world is not trusted.
     if (!hasPushLure(req.pageText.toLowerCase())) return { ui: 'none' };
     const c = await context();
@@ -511,7 +512,7 @@ export function createCore(deps: CoreDeps) {
   async function checkCodeRelay(req: Extract<ContentRequest, { type: 'check-code-relay' }>, sender: Sender): Promise<CodeRelayReply> {
     const settings = await getSettings();
     const url = sender.tabUrl;
-    if (!settings.modules.codeRelay || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, url)) return { ui: 'none' };
+    if (!settings.modules.codeRelay || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, 'codeRelay', url)) return { ui: 'none' };
     if (!hasCodeRelayHint(req.pageText.toLowerCase())) return { ui: 'none' };
     // The engine leaves out these rules on a company's own sites (WhatsApp Web shows a linking code, banks ask for theirs).
     const page = safe(() => engine.analyzePageText(req.pageText, { url }));
@@ -529,7 +530,7 @@ export function createCore(deps: CoreDeps) {
   async function checkWindow(req: Extract<ContentRequest, { type: 'check-window' }>, sender: Sender): Promise<WindowReply> {
     const settings = await getSettings();
     const url = sender.tabUrl;
-    if (!settings.modules.lookalike || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, url)) return { ui: 'none' };
+    if (!settings.modules.lookalike || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, 'lookalike', url)) return { ui: 'none' };
     // Checked again here: the shown address must be a known sign-in site that is not this page's site.
     const host = hostOf(url) ?? '';
     const shown = fakeWindowHost([req.shown], host);
@@ -543,7 +544,7 @@ export function createCore(deps: CoreDeps) {
   async function checkCodePaste(req: Extract<ContentRequest, { type: 'check-code-paste' }>, sender: Sender): Promise<CodePasteReply> {
     const settings = await getSettings();
     const url = sender.tabUrl;
-    if (!settings.modules.authFlow || !isHttpUrl(url) || isTrusted(settings, url)) return { action: 'allow' };
+    if (!settings.modules.authFlow || !isHttpUrl(url) || isTrusted(settings, 'authFlow', url)) return { action: 'allow' };
     const host = hostOf(url) ?? '';
     if (!isSignInCodeLink(req.text) || isLoopbackHost(host)) return { action: 'allow' };
     const c = await context();
@@ -554,7 +555,7 @@ export function createCore(deps: CoreDeps) {
 
   async function checkSecrets(req: Extract<ContentRequest, { type: 'check-secrets' }>, sender: Sender): Promise<SecretsReply> {
     const settings = await getSettings();
-    if (!settings.modules.aiPaste || isTrusted(settings, sender.tabUrl)) return { action: 'allow' };
+    if (!settings.modules.aiPaste || isTrusted(settings, 'aiPaste', sender.tabUrl)) return { action: 'allow' };
     // Hide keys, passwords, card and ID numbers in the redacted copy, but leave low findings such as
     // e-mail addresses readable: the person is pasting into a chat and usually means to share those.
     const verdict = safe(() => engine.scanSecrets(req.text, { redactMinSeverity: 'medium' }));
@@ -661,7 +662,7 @@ export function createCore(deps: CoreDeps) {
         const pattern = normalizePattern(req.pattern, isSharedBase);
         if (pattern === null || !(req.duration in TRUST_DURATIONS)) return { ok: false, error: 'invalid' };
         const s = await getStored();
-        await saveSettings({ ...s, allowlist: addTrust(s.allowlist, pattern, deps.now(), TRUST_DURATIONS[req.duration] ?? null) });
+        await saveSettings({ ...s, allowlist: addTrust(s.allowlist, pattern, deps.now(), TRUST_DURATIONS[req.duration] ?? null, req.scope === 'all' ? null : [req.scope]) });
         return { ok: true };
       }
       case 'remove-trust': {
@@ -713,7 +714,7 @@ export function createCore(deps: CoreDeps) {
     // 0.11.0: trust comes only from the download itself (the page that started it, or the file's own address when
     // there is no referrer). The active tab can be any other site the person trusts, while a background tab
     // starts the download (third audit).
-    if (isTrusted(settings, referrer !== '' ? referrer : url)) return false;
+    if (isTrusted(settings, 'downloads', referrer !== '' ? referrer : url)) return false;
     const name = downloadName(item.filename, url);
     if (name === '') return false;
     const verdict = judgeDownload(name, { url, referrer, pageUrl });

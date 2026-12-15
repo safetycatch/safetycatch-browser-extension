@@ -39,7 +39,7 @@ HOW IT TREATS YOU
 
 - Every warning says what happened, why it is risky and what to do next.
 - The safe choice is always the default. Going ahead anyway takes a deliberate press-and-hold, never one quick click.
-- You can switch off any protection, and trust a site you know well for a limited time.
+- You can switch off any protection, and trust a site you know well for a limited time, for one protection or all of them.
 - Family safety, for a computer you set up for someone else: put your name on every warning ("Not sure? Ask Sam before you go on") and take away "continue anyway". IT teams can fix these settings through Chrome or Edge policy.
 
 PRIVACY

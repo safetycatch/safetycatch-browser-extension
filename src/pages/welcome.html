@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafetyCatch</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body class="welcome">
+<main>
+<header>
+<img src="icons/icon-48.png" width="40" height="40" alt="">
+<h1 data-i18n="welcome_title">SafetyCatch</h1>
+</header>
+<p class="lead" data-i18n="welcome_intro"></p>
+<p id="load-error" class="status off" role="alert" hidden></p>
+
+<ul class="cards">
+<li class="card" aria-labelledby="h-watch">
+<h2 id="h-watch" data-i18n="welcome_watch_title"></h2>
+<p data-i18n="welcome_watch_body"></p>
+</li>
+<li class="card" aria-labelledby="h-warn">
+<h2 id="h-warn" data-i18n="welcome_warn_title"></h2>
+<div class="mock" role="img" data-i18n-label="welcome_warn_mock">
+<strong data-i18n="welcome_mock_title"></strong>
+<span class="mock-safe" data-i18n="welcome_mock_safe"></span>
+<span class="mock-hold" data-i18n="welcome_mock_hold"></span>
+</div>
+<p data-i18n="welcome_warn_body"></p>
+</li>
+<li class="card" aria-labelledby="h-private">
+<h2 id="h-private" data-i18n="welcome_private_title"></h2>
+<p data-i18n="welcome_private_body"></p>
+</li>
+</ul>
+
+<section aria-labelledby="h-pin">
+<h2 id="h-pin" data-i18n="welcome_pin_title"></h2>
+<p data-i18n="welcome_pin_body"></p>
+</section>
+
+<section id="helper-section" aria-labelledby="h-helper">
+<h2 id="h-helper" data-i18n="welcome_helper_title"></h2>
+<p class="hint" id="helper-help" data-i18n="welcome_helper_body"></p>
+<label class="field"><span data-i18n="opt_family_helper"></span>
+<input id="helper" type="text" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="helper-help"></label>
+<div class="row">
+<button id="helper-save" type="button" data-i18n="opt_save"></button>
+<button id="more" type="button" class="plain" data-i18n="welcome_more"></button>
+<span id="helper-status" role="status"></span>
+</div>
+</section>
+
+<footer>
+<button id="done" type="button" data-i18n="welcome_done"></button>
+<small id="version"></small>
+</footer>
+</main>
+<script src="welcome.js"></script>
+</body>
+</html>

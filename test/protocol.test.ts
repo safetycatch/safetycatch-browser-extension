@@ -68,7 +68,9 @@ test('page requests: settings changes are validated', () => {
   assert.deepEqual(parsePageRequest({ type: 'set-module', module: 'aiPaste', enabled: false }), { type: 'set-module', module: 'aiPaste', enabled: false });
   assert.equal(parsePageRequest({ type: 'set-module', module: 'aiPaste', enabled: 'no' }), null);
   assert.equal(parsePageRequest({ type: 'set-module', module: 'constructor', enabled: true }), null);
-  assert.deepEqual(parsePageRequest({ type: 'add-trust', pattern: 'example.com', duration: 'day' }), { type: 'add-trust', pattern: 'example.com', duration: 'day' });
+  assert.deepEqual(parsePageRequest({ type: 'add-trust', pattern: 'example.com', duration: 'day' }), { type: 'add-trust', pattern: 'example.com', duration: 'day', scope: 'all' });
+  assert.deepEqual(parsePageRequest({ type: 'add-trust', pattern: 'example.com', duration: 'day', scope: 'lookalike' }), { type: 'add-trust', pattern: 'example.com', duration: 'day', scope: 'lookalike' });
+  assert.equal(parsePageRequest({ type: 'add-trust', pattern: 'example.com', duration: 'day', scope: 'everything' }), null);
   assert.equal(parsePageRequest({ type: 'add-trust', pattern: 5, duration: 'day' }), null);
   assert.deepEqual(parsePageRequest({ type: 'remove-trust', pattern: 'example.com' }), { type: 'remove-trust', pattern: 'example.com' });
   assert.deepEqual(parsePageRequest({ type: 'clear-history' }), { type: 'clear-history' });

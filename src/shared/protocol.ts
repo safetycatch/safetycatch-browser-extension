@@ -59,12 +59,15 @@ const ACK_SCOPES: readonly string[] = ['auth', 'login', 'support', 'code'];
 
 export type DownloadChoice = 'resume' | 'cancel' | 'delete' | 'keep';
 
+/** 0.13.0: what a trust entry switches off: one protection, or all of them. */
+export type TrustScope = 'all' | ModuleId;
+
 export type PageRequest =
   | { type: 'get-state'; url: string }
   | { type: 'set-settings'; settings: unknown }
   | { type: 'set-module'; module: ModuleId; enabled: boolean }
   | { type: 'set-family'; helper: string; strict: boolean }
-  | { type: 'add-trust'; pattern: string; duration: string }
+  | { type: 'add-trust'; pattern: string; duration: string; scope: TrustScope }
   | { type: 'remove-trust'; pattern: string }
   | { type: 'clear-history' }
   | { type: 'import-settings'; json: string }
@@ -215,7 +218,10 @@ export function parsePageRequest(raw: unknown): PageRequest | null {
     case 'set-family':
       return typeof r['helper'] === 'string' && typeof r['strict'] === 'boolean' ? { type: 'set-family', helper: clip(r['helper'], 300), strict: r['strict'] } : null;
     case 'add-trust':
-      return typeof r['pattern'] === 'string' && typeof r['duration'] === 'string' ? { type: 'add-trust', pattern: clip(r['pattern'], 300), duration: clip(r['duration'], 20) } : null;
+      if (typeof r['pattern'] !== 'string' || typeof r['duration'] !== 'string') return null;
+      // An unknown scope is refused rather than read as "all".
+      if (r['scope'] !== undefined && r['scope'] !== 'all' && !isModuleId(r['scope'])) return null;
+      return { type: 'add-trust', pattern: clip(r['pattern'], 300), duration: clip(r['duration'], 20), scope: (r['scope'] as TrustScope | undefined) ?? 'all' };
     case 'remove-trust':
       return typeof r['pattern'] === 'string' ? { type: 'remove-trust', pattern: clip(r['pattern'], 300) } : null;
     case 'clear-history':

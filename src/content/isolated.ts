@@ -671,7 +671,7 @@ function topHost(): string {
 function aiActive(): boolean {
   const s = settings;
   if (!s) return matchesSite(location.hostname, location.pathname, DEFAULT_AI_SITES);
-  return s.modules.aiPaste && matchesSite(location.hostname, location.pathname, s.aiSites) && !findTrust(topHost(), s.allowlist, Date.now());
+  return s.modules.aiPaste && matchesSite(location.hostname, location.pathname, s.aiSites) && !findTrust(topHost(), s.allowlist, Date.now(), 'aiPaste');
 }
 
 // ---------------------------------------------------------------- sign-in address with a code ("ConsentFix"), every frame

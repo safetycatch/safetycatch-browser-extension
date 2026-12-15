@@ -46,3 +46,12 @@ ul.audit .badge.review { border-color: var(--warn); }
 ul.audit .badge.ok { border-color: var(--ok); }
 ul.audit ul { margin: 4px 0; padding-inline-start: 20px; }
 ul.audit ul li { padding: 1px 0; border: 0; }
+body.welcome main { max-width: 860px; margin: 0 auto; padding: 24px 18px 40px; }
+body.welcome h1 { font-size: 24px; }
+.lead { font-size: 17px; margin: 12px 0 4px; }
+ul.cards { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.card { border: 2px solid var(--line); border-radius: 12px; padding: 4px 14px 12px; }
+.card h2 { margin-top: 10px; }
+.mock { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; padding: 10px; border: 2px solid var(--warn); border-radius: 8px; font-size: 13px; }
+.mock .mock-safe { align-self: flex-start; padding: 4px 10px; border-radius: 8px; border: 2px solid var(--accent); color: var(--accent); font-weight: 700; }
+.mock .mock-hold { color: var(--muted); }

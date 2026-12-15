@@ -15,6 +15,7 @@
 import * as engine from 'safetycatch-engine';
 import type { DownloadOp } from '../shared/downloads.ts';
 import { isContentType, parseContentRequest, parsePageRequest, type PageRequest } from '../shared/protocol.ts';
+import { showWelcome, WELCOME_PAGE } from '../shared/first-run.ts';
 import { SETTINGS_KEY } from '../shared/settings.ts';
 import { isHttpUrl } from '../shared/sites.ts';
 import { createCore, type KeyValue } from './core.ts';
@@ -132,6 +133,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     () => sendResponse(null), // the content script treats "no answer" as "could not check"
   );
   return true;
+});
+
+// 0.13.0: the first-run page, once, after a fresh install (not after updates).
+chrome.runtime.onInstalled.addListener((details) => {
+  if (showWelcome(details.reason)) void chrome.tabs.create({ url: chrome.runtime.getURL(WELCOME_PAGE) }).catch(() => undefined);
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {

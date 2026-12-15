@@ -108,7 +108,7 @@ test('background: no lure, a frame, a trusted site or a switched-off protection 
   await none('Click Allow to get breaking news alerts from us.');
   await none('Click Allow to verify that you are not a robot', from('https://verify-human.example/', 1, 3));
   await none('Click Allow to verify that you are not a robot', from('chrome://newtab/'));
-  await h.core.handlePage({ type: 'add-trust', pattern: 'verify-human.example', duration: 'hour' });
+  await h.core.handlePage({ type: 'add-trust', pattern: 'verify-human.example', duration: 'hour', scope: 'all' });
   await none('Click Allow to verify that you are not a robot', from('https://verify-human.example/'));
   const off = harness();
   await off.core.handlePage({ type: 'set-module', module: 'pushLure', enabled: false });

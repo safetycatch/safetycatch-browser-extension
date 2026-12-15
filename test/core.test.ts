@@ -460,7 +460,7 @@ test('state for the popup: settings, catalog, level names and trust for the curr
 
 test('trusting a site: added with an end date, visible in state, removable', async () => {
   const h = harness();
-  assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern: 'https://Docs.Example.com/guide', duration: 'hour' }), { ok: true });
+  assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern: 'https://Docs.Example.com/guide', duration: 'hour', scope: 'all' }), { ok: true });
   let s = (await h.core.handlePage({ type: 'get-state', url: 'https://docs.example.com/' })) as StateReply;
   assert.equal(s.site.trust?.pattern, 'docs.example.com');
   assert.equal(s.site.trust?.expiresAt, 1_800_000_000_000 + 60 * 60 * 1000);
@@ -472,11 +472,11 @@ test('trusting a site: added with an end date, visible in state, removable', asy
 test('trusting a site: wildcards over public suffixes or publish-anything platforms are refused', async () => {
   const h = harness();
   for (const pattern of ['*.com', '*.co.uk', '*.github.io', '*.pages.dev', 'not a host', '*']) {
-    assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern, duration: 'day' }), { ok: false, error: 'invalid' }, pattern);
+    assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern, duration: 'day', scope: 'all' }), { ok: false, error: 'invalid' }, pattern);
   }
-  assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern: 'example.com', duration: 'a-century' }), { ok: false, error: 'invalid' });
-  assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern: '*.example.co.uk', duration: 'forever' }), { ok: true });
-  assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern: 'someone.github.io', duration: 'day' }), { ok: true });
+  assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern: 'example.com', duration: 'a-century', scope: 'all' }), { ok: false, error: 'invalid' });
+  assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern: '*.example.co.uk', duration: 'forever', scope: 'all' }), { ok: true });
+  assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern: 'someone.github.io', duration: 'day', scope: 'all' }), { ok: true });
 });
 
 test('settings from the options page are sanitised before they are saved', async () => {
@@ -654,7 +654,7 @@ test('fake support alert: honest pages, articles, trusted sites and a switched-o
   await none('Watching a film in full screen. Call 1-888-555-0100 to order pizza.');
   assert.deepEqual(await h.core.handleContent({ type: 'check-support', pageText: SUPPORT_SCAM_TEXT, trapped: true }, from('chrome://newtab/')), { ui: 'none' });
 
-  await h.core.handlePage({ type: 'add-trust', pattern: 'pc-alert.example', duration: 'hour' });
+  await h.core.handlePage({ type: 'add-trust', pattern: 'pc-alert.example', duration: 'hour', scope: 'all' });
   assert.deepEqual(await h.core.handleContent({ type: 'check-support', pageText: SUPPORT_SCAM_TEXT, trapped: true }, from('https://pc-alert.example/')), { ui: 'none' });
 
   const off = harness();

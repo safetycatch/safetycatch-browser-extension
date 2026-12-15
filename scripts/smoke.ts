@@ -1227,6 +1227,29 @@ async function main(): Promise<void> {
       check('stored history holds only site, protection, level, rule ids, action and time', (parsed.history ?? []).length > 0 && keysOk && !stored.includes('Write-Output') && !stored.includes('ghp_') && !stored.includes('Invoice_2026'), stored.slice(0, 300));
     });
 
+    // 0.13.0: the first-run page (opened by the install) and trust for one protection only.
+    await group('first-run page and narrow trust', async () => {
+      const pages = ((await cdp.send('Target.getTargets')).targetInfos as Json[]).filter((t) => t.type === 'page' && String(t.url) === `chrome-extension://${l.extensionId}/welcome.html`);
+      check('first-run page: opened once by the install', pages.length === 1, `${pages.length} tabs`);
+      await tab.goto(`chrome-extension://${l.extensionId}/welcome.html`);
+      let text = '';
+      for (let i = 0; i < 60 && !text.includes('Pin it'); i++) {
+        await sleep(150);
+        text = await tab.ev<string>('document.body.innerText');
+      }
+      const cards = await tab.ev<number>('document.querySelectorAll(".card h2").length');
+      check('first-run page: three cards, the pin step and the helper field', cards === 3 && text.includes('Nothing leaves this device') && text.includes('Pin it to your toolbar') && text.includes('Someone to ask'), text.slice(0, 200));
+      const saved = await tab.ev<string>(
+        `(async () => { document.getElementById('helper').value = 'Sam'; document.getElementById('helper-save').click(); for (let i = 0; i < 40; i++) { const s = await chrome.storage.local.get('settings'); if (s.settings?.helper === 'Sam') break; await new Promise((r) => setTimeout(r, 100)); } const s = await chrome.storage.local.get('settings'); await chrome.runtime.sendMessage({ type: 'set-family', helper: '', strict: false }); return s.settings?.helper ?? ''; })()`,
+      );
+      check('first-run page: the helper name is saved as the family-safety helper', saved === 'Sam', saved);
+      await tab.goto(`chrome-extension://${l.extensionId}/options.html`);
+      const narrow = await tab.ev<string>(
+        `(async () => { for (let i = 0; i < 60 && !document.getElementById('trust-scope')?.options.length; i++) await new Promise((r) => setTimeout(r, 100)); const scope = document.getElementById('trust-scope'); document.getElementById('trust-input').value = 'narrow-trust.example'; document.getElementById('trust-form').requestSubmit(); for (let i = 0; i < 40; i++) { const s = await chrome.storage.local.get('settings'); if (s.settings?.allowlist?.length) break; await new Promise((r) => setTimeout(r, 100)); } const s = await chrome.storage.local.get('settings'); const entry = s.settings?.allowlist?.find((e) => e.pattern === 'narrow-trust.example'); await new Promise((r) => setTimeout(r, 300)); const listed = document.getElementById('trust-list').innerText; await chrome.runtime.sendMessage({ type: 'remove-trust', pattern: 'narrow-trust.example' }); return JSON.stringify({ options: scope.options.length, chosen: scope.value, modules: entry?.modules ?? null, listed: listed.includes('Look-alike sign-in warning') }); })()`,
+      );
+      check('trust: the options page adds a site for one protection by default and lists its scope', narrow === JSON.stringify({ options: 10, chosen: 'lookalike', modules: ['lookalike'], listed: true }), narrow);
+    });
+
     if (POLICY) {
       await group('browser policy (Windows registry)', async () => {
         const vendor = /msedge/i.test(usedBrowser) ? 'Microsoft\\Edge' : 'Google\\Chrome';

@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-16
+
+Design steps 1 and 2 of the suite's design plan.
+
+### Added
+
+- **A first-run page**, opened once after a fresh install (never after an update): three cards saying what SafetyCatch watches, what a warning looks like (a small drawn example: the safe choice is the big button, continuing takes a hold) and that nothing leaves the device; how to pin the icon to the toolbar; and an optional "someone to ask" name, saved as the family-safety helper and shown on full-page warnings. Hidden when a browser policy sets the helper. In all eight languages (seven are machine translations awaiting native review). People who install a quiet extension tend to think it is broken; Privacy Badger added the same kind of page for that reason.
+
+### Changed
+
+- **Trust a site for one protection only.** "Trust this site" switched every protection off there. The popup and the settings page now ask what to switch off: one protection (by default the one that warned on that site most recently, otherwise the look-alike sign-in warning) or all of them. A site trusted for sign-in warnings keeps its paste guard, download check and the rest. Trusting one more protection on the same site adds it to the entry. The popup status says which protections are trusted ("You trusted shop.example for: Risky download warning. Your other protections stay on here."), and the settings page lists the scope of each trusted site.
+- Trusted sites saved by earlier versions have no protection list and keep meaning "all protections". A stored list that is empty or names an unknown protection is dropped rather than read as "all".
+- The service worker refuses an `add-trust` request with an unknown scope.
+
+### Checked
+
+- 352 unit tests (8 new in `test/design-0.13.test.ts`), browser smoke with four new checks (the first-run page opened once by the install; its cards; its helper field saved as the family-safety helper; a site added on the settings page is trusted for one protection by default).
+
 ## [0.12.0] - 2026-12-15
 
 Design fixes from the third audit's design review.

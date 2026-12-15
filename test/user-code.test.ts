@@ -129,7 +129,7 @@ test('device-code lure: a hand-out is forgotten after 15 minutes', async () => {
 
 test('device-code lure: a site the person trusts leaves no mark', async () => {
   const h = harness();
-  assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern: 'event-signup.example', duration: 'hour' }), { ok: true });
+  assert.deepEqual(await h.core.handlePage({ type: 'add-trust', pattern: 'event-signup.example', duration: 'hour', scope: 'all' }), { ok: true });
   assert.deepEqual(await h.core.handleContent({ type: 'code-handout', target: DEVICE }, from(LURE)), { ui: 'none' });
   assert.equal(h.session.data['handouts'], undefined);
 });

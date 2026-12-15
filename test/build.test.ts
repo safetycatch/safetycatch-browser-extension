@@ -148,7 +148,7 @@ test('source hygiene: no eval, no innerHTML, no document.write, no remote URLs i
 });
 
 test('source hygiene: the extension pages load only packaged scripts and styles', () => {
-  for (const page of ['popup.html', 'options.html', 'download.html']) {
+  for (const page of ['popup.html', 'options.html', 'download.html', 'welcome.html']) {
     const html = readFileSync(new URL(`../src/pages/${page}`, import.meta.url), 'utf8');
     assert.equal(/\son[a-z]+\s*=/.test(html), false, `${page} has an inline event handler`);
     assert.equal(/<script(?![^>]*\ssrc=)/.test(html), false, `${page} has an inline script`);

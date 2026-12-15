@@ -6,7 +6,8 @@
 
 import { TRUST_DURATIONS } from '../shared/allowlist.ts';
 import { MODULE_IDS } from '../shared/modules.ts';
-import { protectionStatus } from './status.ts';
+import { defaultTrustScope, protectionStatus, trustScopeText } from './status.ts';
+import type { TrustScope } from '../shared/protocol.ts';
 import { applyI18n, el, formatTime, holdButton, loadState, send, type Loaded } from './common.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -32,13 +33,14 @@ function render(loaded: Loaded, url: string): void {
   const status = $('status');
   const site = state.site;
   if (!site.canRun) status.textContent = t('popup_cannot');
+  else if (site.trust?.modules) status.textContent = t('popup_trusted_some', { site: site.host, list: trustScopeText(site.trust, t) });
   else if (site.trust) status.textContent = site.trust.expiresAt === null ? t('popup_trusted_forever', { site: site.host }) : t('popup_trusted', { site: site.host, date: formatTime(site.trust.expiresAt, state.locale) });
   else {
     const line = protectionStatus(state.settings.modules);
     status.textContent =
       line.key === 'popup_all_off' ? t('popup_all_off') : line.key === 'popup_some_off' ? t('popup_some_off', { site: site.host, n: line.params.n, total: line.params.total }) : t('popup_on', { site: site.host });
   }
-  status.className = site.canRun && !site.trust && protectionStatus(state.settings.modules).on ? 'status on' : 'status off';
+  status.className = site.canRun && !(site.trust && !site.trust.modules) && protectionStatus(state.settings.modules).on ? 'status on' : 'status off';
 
   const modules = $('modules');
   modules.replaceChildren();
@@ -99,8 +101,26 @@ function render(loaded: Loaded, url: string): void {
         void send({ type: 'remove-trust', pattern }).then(refresh);
       });
       trust.append(stop);
-    } else {
+    }
+    // 0.13.0: a site trusted for some protections can be trusted for one more.
+    if (!site.trust || site.trust.modules) {
       trust.append(el('p', t('trust_warn'), 'hint'));
+      // What to switch off: one protection (the one that warned here last, by default) or all of them.
+      const scopeLabel = el('label', t('trust_scope'));
+      const scope = el('select');
+      const preferred = defaultTrustScope(state.history, site.host);
+      for (const id of MODULE_IDS) {
+        if (site.trust?.modules?.includes(id)) continue;
+        const option = el('option', t('trust_scope_only', { name: t(`mod_${id}`) }));
+        option.value = id;
+        option.selected = id === preferred;
+        scope.append(option);
+      }
+      const every = el('option', t('trust_scope_all'));
+      every.value = 'all';
+      scope.append(every);
+      scopeLabel.append(' ', scope);
+      trust.append(scopeLabel);
       const pick = el('label', t('trust_for'));
       const select = el('select');
       for (const key of Object.keys(TRUST_DURATIONS)) {
@@ -114,7 +134,7 @@ function render(loaded: Loaded, url: string): void {
       hold.type = 'button';
       hold.append(el('span', t('trust_hold', { site: site.host }), 'lbl'));
       holdButton(hold, () => {
-        void send({ type: 'add-trust', pattern: site.host, duration: select.value }).then(refresh);
+        void send({ type: 'add-trust', pattern: site.host, duration: select.value, scope: scope.value as TrustScope }).then(refresh);
       });
       trust.append(pick, hold, el('p', t('hold_hint'), 'hint'));
     }

@@ -94,7 +94,7 @@ test('background: a localhost page, other text, a trusted site or a switched-off
   await allow(CODE_LINKS[0] as string, from('http://localhost:3000/'));
   await allow('https://example.com/callback?code=abcdefghijklmnop');
   await allow('hello');
-  await h.core.handlePage({ type: 'add-trust', pattern: 'free-tools.example', duration: 'hour' });
+  await h.core.handlePage({ type: 'add-trust', pattern: 'free-tools.example', duration: 'hour', scope: 'all' });
   await allow(CODE_LINKS[0] as string);
   const off = harness();
   await off.core.handlePage({ type: 'set-module', module: 'authFlow', enabled: false });
@@ -149,7 +149,7 @@ test('background: the real site, a frame, an unknown address, a trusted site or 
   await none('https://accounts.google.com/signin', from('https://accounts.google.com/'));
   await none('https://accounts.google.com/signin', from('https://game-giveaway.example/', 1, 3));
   await none('https://example.com/login');
-  await h.core.handlePage({ type: 'add-trust', pattern: 'game-giveaway.example', duration: 'hour' });
+  await h.core.handlePage({ type: 'add-trust', pattern: 'game-giveaway.example', duration: 'hour', scope: 'all' });
   await none('https://accounts.google.com/signin');
   const off = harness();
   await off.core.handlePage({ type: 'set-module', module: 'lookalike', enabled: false });
