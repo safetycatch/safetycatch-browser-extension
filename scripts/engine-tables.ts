@@ -36,12 +36,13 @@ export function engineTablesSource(): string {
       platforms.push(`  ${entry},`);
     }
   }
-  const auth: string[] = [];
-  for (const e of [...DEVICE_CODE_ENDPOINTS, ...OAUTH_ENDPOINTS] as readonly Endpoint[]) {
+  const line = (e: Endpoint): string => {
     const paths = JSON.stringify(e.paths.map((x) => x.toLowerCase()));
-    if (e.host) auth.push(`  { host: ${JSON.stringify(e.host.toLowerCase())}, paths: ${paths} },`);
-    else if (e.hostRe) auth.push(`  { hostRe: /${e.hostRe.source}/${e.hostRe.flags}, paths: ${paths} },`);
-  }
+    if (e.host) return `  { host: ${JSON.stringify(e.host.toLowerCase())}, paths: ${paths} },`;
+    return e.hostRe ? `  { hostRe: /${e.hostRe.source}/${e.hostRe.flags}, paths: ${paths} },` : '';
+  };
+  const device = (DEVICE_CODE_ENDPOINTS as readonly Endpoint[]).map(line).filter((x) => x !== '');
+  const auth = [...device, ...(OAUTH_ENDPOINTS as readonly Endpoint[]).map(line).filter((x) => x !== '')];
   return `// Copyright 2026 The SafetyCatch Authors
 // SPDX-License-Identifier: Apache-2.0
 //
@@ -56,6 +57,11 @@ ${platforms.join('\n')}
 /** Device-code and app-approval sign-in pages (engine \`DEVICE_CODE_ENDPOINTS\` and \`OAUTH_ENDPOINTS\`); \`{tenant}\` is one path segment. */
 export const AUTH_HINTS: ReadonlyArray<{ readonly host?: string; readonly hostRe?: RegExp; readonly paths: readonly string[] }> = [
 ${auth.join('\n')}
+];
+
+/** The device-code pages alone (engine \`DEVICE_CODE_ENDPOINTS\`): where a code typed in adds a device or an app to the account. */
+export const DEVICE_HINTS: ReadonlyArray<{ readonly host?: string; readonly hostRe?: RegExp; readonly paths: readonly string[] }> = [
+${device.join('\n')}
 ];
 `;
 }

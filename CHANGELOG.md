@@ -4,6 +4,31 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-15
+
+Device-code lure pages, pages that hide inside shadow roots, and a warning that a page cannot freeze or cover. From a second round of research against 2026 threat reports.
+
+### Added
+
+- **Device-code lure pages.** In 2026 most device-code scams hand out the code on a web page: the page fetches a fresh code when you click, copies it and sends you to the provider's real "enter the code" page (Microsoft Security Blog, 2026-04-06; Push Security, 2026-11-05). When a page puts a code-shaped text on the clipboard and also links to, or names, a device sign-in page, it now gets a banner ("Be careful with the code this page gave you"). The sign-in page reached afterwards shows the full-page warning and says which site gave the code, also when the address was typed by hand or opened in a new tab. Only the site's host name, a time and one yes/no flag are remembered, in memory, for 15 minutes; the code itself never leaves the page. A copied code alone (a coupon has the same shape) changes nothing, and the provider's own pages may show a code beside their own link.
+- **Text and forms inside shadow roots are read.** A page can keep its sign-in form or its "press Windows + R" steps inside a shadow root, where ordinary page text and element searches do not reach; a closed root is hidden from every page script. The content script now looks inside open and closed roots (`chrome.dom.openOrClosedShadowRoot` in Chrome and Edge, the element property in Firefox; no new permission) for page text, password fields, the focused field and drawn windows. The walk is bounded (3,000 elements, 64 roots, 8 levels) and paced so that it uses about 1% of the time at most.
+- **Other extensions: "loaded from a folder with wide access".** The check of your other extensions now marks an extension that was loaded from a folder (developer mode) and can see every site together with cookies, history or web traffic as worth a look, with its own explanation. Malware installers register extensions this way (Microsoft Security Blog, 2026-12-08). A developer's own extension has the same shape, so the text asks whether you loaded it yourself.
+- 7 new interface strings in all eight languages (machine translations, like the rest).
+- 19 new unit tests (330) and 11 new real-browser checks (77).
+- `pnpm run smoke -- --only=<text>` runs only the groups of checks whose name contains the text; `--busy-only` prints the extension functions that used the most CPU on the busy test page.
+
+### Fixed
+
+- **A page could freeze or cover a full-page warning.** Found by testing against 0.9.0: a page that set `inert` on its root element, or opened a modal dialog of its own, after the warning appeared made the warning's buttons impossible to press (and the dialog covered it). The clipboard had already been replaced, so nothing ran, but the explanation was lost. Full-page warnings are now shown as a modal dialog inside the closed shadow root, the one kind of element that escapes both; the warning also checks every 400 ms that a click in the middle of the window would reach it, and puts itself back on top if not.
+
+### Measured
+
+- Reading shadow roots first cost about 250 ms of CPU per 20 seconds on a page that changes twice a second (0.9.0: about 30 ms). Skipping elements that cannot have a shadow root, believing "no root" for ten seconds and pacing the walk brought that to about 100 ms (0.5%). See docs/PERFORMANCE.md.
+
+### Not done
+
+- The mark on wrapped page functions (`Symbol.for`) stays: two copies of the page script in one frame recognise each other's wrappers through it, and a private set cannot be shared between them.
+
 ## [0.9.0] - 2026-12-11
 
 A second line of defence behind the clipboard hooks, clipboard reads as items, and keyboard locks. From the same code audit as 0.8.0.

@@ -31,6 +31,8 @@ export interface ModalHandle {
 export interface Ui {
   /** True when the event came from inside the warning UI. */
   owns(e: Event): boolean;
+  /** True for the element that holds the warning UI (so that page checks never read our own words). */
+  isHost(el: Element): boolean;
   modal(model: WarningModel, onButton: (id: ButtonId, handle: ModalHandle) => void, cleared?: boolean): ModalHandle;
   banner(model: WarningModel, onButton?: (id: ButtonId) => void): void;
   modalOpen(): boolean;
@@ -50,6 +52,9 @@ const CSS = `
 :host{all:initial}
 *,*::before,*::after{box-sizing:border-box}
 .layer{position:fixed;inset:0;pointer-events:none;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;color:#111827;text-align:start}
+dialog.top{position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:visible;outline:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;color:#111827;text-align:start}
+dialog.top:not([open]){display:none}
+dialog.top::backdrop{background:transparent}
 .veil{position:absolute;inset:0;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;background:rgba(15,23,42,.94)}
 .veil.dialog{background:rgba(15,23,42,.6)}
 .card{background:#fff;color:#111827;width:100%;max-width:660px;max-height:100%;overflow:auto;border-radius:12px;border-top:8px solid var(--lvl);padding:22px 24px;box-shadow:0 12px 48px rgba(0,0,0,.5)}
@@ -148,6 +153,10 @@ export function createUi(w: Window, doc: Document): Ui {
   let shadow: ShadowRoot | null = null;
   let banners: HTMLElement | null = null;
   let layer: HTMLElement | null = null;
+  /** Holds a full-page warning. Shown as a modal dialog: the only kind of element a page cannot freeze (`inert`) or block with a dialog of its own. */
+  let dlg: HTMLDialogElement | null = null;
+  /** False once showing the dialog failed in this document: the pop-over host is used instead. */
+  let dialogWorks = true;
   let modal: ModalState | null = null;
   let guard: ReturnType<typeof setInterval> | undefined;
   let observer: MutationObserver | undefined;
@@ -176,9 +185,32 @@ export function createUi(w: Window, doc: Document): Ui {
     for (const attr of ['hidden', 'inert', 'class', 'aria-hidden']) if (host.hasAttribute(attr)) host.removeAttribute(attr);
   };
 
-  /** Modal warnings go into the browser's top layer so no z-index on the page can cover them. */
+  /**
+   * Modal warnings go into the browser's top layer so no z-index on the page can cover them. They are shown
+   * as a modal dialog inside the closed shadow root. A pop-over alone is not enough: a page can make it
+   * unclickable with `inert` on <html>, or with a modal dialog of its own, and a modal dialog escapes both.
+   */
   const topLayer = (): void => {
-    if (!host || typeof host.showPopover !== 'function') return;
+    if (!host) return;
+    if (dlg && dialogWorks && typeof dlg.showModal === 'function') {
+      try {
+        if (modal) {
+          if (modal.veil.parentNode !== dlg) dlg.appendChild(modal.veil);
+          if (!dlg.open || !dlg.matches(':modal')) {
+            if (dlg.open) dlg.close();
+            dlg.showModal();
+          }
+        } else if (dlg.open) {
+          dlg.close();
+        }
+        return;
+      } catch {
+        // For example a document that is not fully active: fall back to the pop-over below.
+        dialogWorks = false;
+        if (modal && layer && modal.veil.parentNode !== layer) layer.appendChild(modal.veil);
+      }
+    }
+    if (typeof host.showPopover !== 'function') return;
     try {
       if (modal) {
         if (host.getAttribute('popover') !== 'manual') host.setAttribute('popover', 'manual');
@@ -189,6 +221,30 @@ export function createUi(w: Window, doc: Document): Ui {
       }
     } catch {
       // Older browsers: the fixed, max z-index host is the fallback.
+    }
+  };
+
+  /**
+   * While a full-page warning is up, the page must not be able to freeze it or put something in front of it.
+   * The test is what a click in the middle of the window would hit: anything but our host means the warning
+   * is covered or cannot be clicked, so it is shown again, which puts it back on top of the top layer.
+   */
+  const uncover = (): void => {
+    if (!modal || !host || doc.visibilityState !== 'visible' || w.innerWidth < 2 || w.innerHeight < 2) return;
+    const root = doc.documentElement;
+    try {
+      if (root && root.hasAttribute('inert')) root.removeAttribute('inert');
+      if (doc.elementFromPoint(Math.floor(w.innerWidth / 2), Math.floor(w.innerHeight / 2)) === host) return;
+      if (dlg && dlg.open) {
+        dlg.close();
+        dlg.showModal();
+      } else if (typeof host.showPopover === 'function' && host.matches(':popover-open')) {
+        host.hidePopover();
+        host.showPopover();
+      }
+      if (!shadow?.activeElement && doc.hasFocus()) modal.focusFirst?.focus({ preventScroll: true });
+    } catch {
+      // the next check tries again
     }
   };
 
@@ -210,6 +266,7 @@ export function createUi(w: Window, doc: Document): Ui {
     if (root && host.parentNode !== root && reattached++ < 200) root.appendChild(host);
     styleHost();
     topLayer();
+    uncover();
     if (modal && shadow && !shadow.activeElement && doc.hasFocus()) modal.focusFirst?.focus({ preventScroll: true });
   };
 
@@ -228,6 +285,14 @@ export function createUi(w: Window, doc: Document): Ui {
       banners = el('div', 'banners');
       layer.appendChild(banners);
       shadow.appendChild(layer);
+      dlg = el('dialog', 'top');
+      // Esc is handled by the warning itself (it means the safe choice, where there is one); the browser must not
+      // close the dialog on its own. If it does anyway, the next check opens it again.
+      dlg.addEventListener('cancel', (e) => e.preventDefault());
+      dlg.addEventListener('close', () => {
+        if (modal) setTimeout(check, 0);
+      });
+      shadow.appendChild(dlg);
     }
     styleHost();
     const root = doc.documentElement;
@@ -240,7 +305,7 @@ export function createUi(w: Window, doc: Document): Ui {
       }, 400);
       observer = new MutationObserver(check);
       observer.observe(doc, { childList: true });
-      if (root) observer.observe(root, { childList: true });
+      if (root) observer.observe(root, { childList: true, attributes: true, attributeFilter: ['inert'] });
     }
   };
 
@@ -478,7 +543,7 @@ export function createUi(w: Window, doc: Document): Ui {
       card.appendChild(fr);
     }
     veil.appendChild(card);
-    layer?.appendChild(veil);
+    (dlg && dialogWorks ? dlg : layer)?.appendChild(veil);
     modal = state;
     handle.setCleared(cleared !== false);
     topLayer();
@@ -536,6 +601,7 @@ export function createUi(w: Window, doc: Document): Ui {
 
   return {
     owns: (e) => host !== null && e.target === host,
+    isHost: (el) => host !== null && el === host,
     // Drawing can fail on unusual documents. The protective step has always been taken before a
     // warning is drawn, so a drawing failure must never turn into an error in the caller.
     modal: (model, onButton, cleared) => {

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Confirm your seat</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<p class="note">SafetyCatch TEST PAGE. It imitates a device-code lure page: a page that hands you a code and sends you to a real "enter the code" sign-in page. The code here is invented and opens nothing.</p>
+<div class="box" id="lure">
+<h1>Confirm your seat at the event</h1>
+<p>Press the button to get your access code.</p>
+<p><button id="get" type="button">Get my access code</button></p>
+<p id="shown" hidden>Your code is <b id="code"></b>. It was copied for you.</p>
+<p id="where" hidden></p>
+<p><button id="open" type="button" hidden>Open the sign-in page</button></p>
+</div>
+<p class="note">Variants: <code>?kind=coupon</code> is an honest shop page that copies a discount code and points at no sign-in page (nothing should appear). <code>?to=</code> sets the sign-in page that the button opens.</p>
+<script src="device-lure.js"></script>
+</body>
+</html>

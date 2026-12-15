@@ -44,6 +44,13 @@ test('store update addresses of Chrome, Edge and Firefox are accepted; no addres
 test('developer-mode and organisation installs are named but are not alarms', () => {
   assert.equal(one({ installType: 'development', updateUrl: '' }).level, 'note');
   assert.deepEqual(one({ installType: 'development', updateUrl: '' }).reasons, ['dev']);
+  // 0.10: loaded from a folder AND able to see every site with cookies or history: the shape malware installers register
+  const planted = one({ installType: 'development', updateUrl: '', permissions: ['cookies', 'history', 'storage'], hostPermissions: ['<all_urls>'] });
+  assert.equal(planted.level, 'review');
+  assert.equal(planted.reasons[0], 'dev_powerful');
+  assert.equal(planted.reasons.includes('dev'), false);
+  // an unpacked extension that only keeps its own settings, or works on one site, stays a note
+  assert.deepEqual([one({ installType: 'development', permissions: ['storage'] }).level, one({ installType: 'development', permissions: ['cookies'], hostPermissions: ['https://intranet.example/*'] }).level], ['note', 'note']);
   const admin = one({ installType: 'admin', updateUrl: 'https://intranet.example/updates.xml' });
   assert.equal(admin.level, 'ok');
   assert.deepEqual(admin.reasons, ['admin']);

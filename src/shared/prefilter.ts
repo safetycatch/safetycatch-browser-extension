@@ -9,7 +9,7 @@
  * are capped before matching.
  */
 
-import { AUTH_HINTS } from './engine-tables.ts';
+import { AUTH_HINTS, DEVICE_HINTS } from './engine-tables.ts';
 import { clip, hasHidden } from './text.ts';
 
 const MAX_SCAN = 20_000;
@@ -110,6 +110,30 @@ function authPathMatches(pattern: string, path: string): boolean {
  * (scripts/engine-tables.ts).
  */
 export function isAuthUrlCandidate(url: unknown): boolean {
+  return matchesHints(url, AUTH_HINTS);
+}
+
+/** Is this the address of a device-code page (where a typed code adds a device or an app to the account)? */
+export function isDeviceUrlCandidate(url: unknown): boolean {
+  return matchesHints(url, DEVICE_HINTS);
+}
+
+const ADDRESS_IN_TEXT_RE = /(?:https?:\/\/)?(?:[a-z0-9-]{1,63}\.){1,4}[a-z]{2,24}\/[a-z0-9/._~%-]{1,120}/gi;
+
+/** The first device-code page that the text names, with or without "https://" ("go to microsoft.com/devicelogin"); '' when none. */
+export function findDeviceAddress(text: unknown): string {
+  if (typeof text !== 'string') return '';
+  let seen = 0;
+  for (const m of clip(text, MAX_SCAN).matchAll(ADDRESS_IN_TEXT_RE)) {
+    if (++seen > 200) break;
+    const address = m[0].replace(/[.,;:!?]+$/, '');
+    const url = /^https?:\/\//i.test(address) ? address : `https://${address}`;
+    if (isDeviceUrlCandidate(url)) return url;
+  }
+  return '';
+}
+
+function matchesHints(url: unknown, hints: typeof AUTH_HINTS): boolean {
   if (typeof url !== 'string' || url.length > 8000) return false;
   let u: URL;
   try {
@@ -120,7 +144,7 @@ export function isAuthUrlCandidate(url: unknown): boolean {
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
   const host = u.hostname.toLowerCase();
   const path = u.pathname.toLowerCase();
-  return AUTH_HINTS.some((e) => (e.host !== undefined ? e.host === host : e.hostRe?.test(host) === true) && e.paths.some((p) => authPathMatches(p, path)));
+  return hints.some((e) => (e.host !== undefined ? e.host === host : e.hostRe?.test(host) === true) && e.paths.some((p) => authPathMatches(p, path)));
 }
 
 const INSTRUCTION_HINT_RE =

@@ -197,6 +197,8 @@ export interface AuthInfo {
   raised: boolean;
   /** Host of the page that sent the person here, when it made the verdict worse. */
   from: string;
+  /** True when a page on `from` put a code on the clipboard in the last few minutes. */
+  handed?: boolean;
 }
 
 /** Plain-language list of what an app asks for. */
@@ -216,7 +218,8 @@ function scopeLines(c: ModelContext, meta: unknown): string[] {
 export function authModel(c: ModelContext, info: AuthInfo): WarningModel {
   const device = info.flow === 'device-code';
   const lead = [device ? c.t('device_lead', { provider: info.provider }) : c.t('oauth_lead')];
-  if (info.from) lead.push(c.t('arrival_site', { site: info.from }));
+  if (info.from && info.handed) lead.push(c.t('arrival_code', { site: info.from }));
+  else if (info.from) lead.push(c.t('arrival_site', { site: info.from }));
   else if (info.raised || info.arrival === 'external') lead.push(c.t('arrival_external'));
   const skip = ['auth.device-code', 'auth.oauth.consent'];
   const asks = device ? [] : scopeLines(c, info.verdict.meta?.['scopes']);
@@ -286,6 +289,20 @@ export function pushModel(c: ModelContext): WarningModel {
     sections: sections({ title: c.t('what_to_do'), items: [c.t('push_do_block'), c.t('push_do_undo')] }),
     buttons: [{ id: 'ok', label: c.t('btn_got_it'), style: 'primary' }],
     ruleIds: ['page.push-allow-lure'],
+  };
+}
+
+/** Shown on a page that copied a code and points at a device-code page (a device-code lure). */
+export function codeLureModel(c: ModelContext): WarningModel {
+  return {
+    ...base(c, 'authFlow', 'high'),
+    kind: 'auth-banner',
+    layout: 'banner',
+    title: c.t('code_lure_title'),
+    lead: [c.t('code_lure_lead')],
+    sections: sections({ title: '', items: [c.t('device_rule')] }),
+    buttons: [{ id: 'ok', label: c.t('btn_got_it'), style: 'primary' }],
+    ruleIds: ['auth.code-handout'],
   };
 }
 

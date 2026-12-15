@@ -29,6 +29,9 @@ declare namespace chrome {
     const onStartup: Event<() => void>;
   }
 
+  /** Chrome and Edge only (Chrome 88+); content scripts may use it without a permission. */
+  const dom: { openOrClosedShadowRoot(element: HTMLElement): ShadowRoot | null } | undefined;
+
   namespace i18n {
     function getMessage(name: string, substitutions?: string | string[]): string;
     function getUILanguage(): string;

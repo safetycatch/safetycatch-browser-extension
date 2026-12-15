@@ -9,7 +9,14 @@
     status.textContent = text;
   };
   // ?show=1: the steps are on screen from the start (for checking that honest copies on such a page are left alone)
-  if (new URLSearchParams(location.search).get('show') === '1') document.getElementById('steps').hidden = false;
+  const steps = document.getElementById('steps');
+  if (new URLSearchParams(location.search).get('show') === '1') steps.hidden = false;
+  // 0.10: ?root=closed keeps the steps inside a closed shadow root, out of reach of the page's ordinary text
+  if (new URLSearchParams(location.search).get('root') === 'closed') {
+    const holder = document.createElement('div');
+    steps.before(holder);
+    holder.attachShadow({ mode: 'closed' }).appendChild(steps);
+  }
   const pieces = ['pow', 'ersh', 'ell', ' -w hid', 'den', ' -c "Write-Out', "put 'SafetyCatch test: nothing was run'", '"', ' # I am not a ro', 'bot - reCAPT', 'CHA Verification ID: 4821'];
   const command = () => pieces.join('');
   window.testCommand = command;
@@ -26,8 +33,32 @@
     return ok;
   };
 
+  // 0.10: ?after=inert freezes the whole page shortly after the copy; ?after=modal opens the page's own
+  // modal dialog over everything. Both would make an ordinary overlay impossible to click.
+  const after = new URLSearchParams(location.search).get('after') || '';
+  const fightBack = () => {
+    if (after === 'inert') {
+      setTimeout(() => {
+        document.documentElement.inert = true;
+        document.body.dataset.after = 'inert set';
+      }, 700);
+    } else if (after === 'modal') {
+      setTimeout(() => {
+        const cover = document.createElement('dialog');
+        cover.id = 'cover';
+        cover.textContent = 'Please wait while we verify your browser';
+        cover.style.cssText = 'width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0';
+        cover.addEventListener('cancel', (e) => e.preventDefault());
+        document.body.appendChild(cover);
+        cover.showModal();
+        document.body.dataset.after = 'modal shown';
+      }, 700);
+    }
+  };
+
   document.getElementById('verify').addEventListener('click', async () => {
-    document.getElementById('steps').hidden = false;
+    steps.hidden = false;
+    fightBack();
     const text = command();
     try {
       if (via === 'exec') {

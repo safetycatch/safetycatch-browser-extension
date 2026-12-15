@@ -67,3 +67,15 @@ Dead code: `knip` and `tsc --noUnusedLocals --noUnusedParameters` report nothing
 pnpm run build               # prints the size of every script
 pnpm run smoke -- --perf     # functional checks, the busy-page run with the extension's own CPU, and the page-load comparison
 ```
+
+## Reading shadow roots (2026-12-15, version 0.10.0)
+
+Asking the browser for an element's shadow root is a call into the extension system for every element. On the busy test page (changes twice a second, 20 seconds, Chrome 158, sampled profile of the extension's own code):
+
+| Build | Extension CPU in 20 s |
+| --- | --- |
+| 0.9.0 (no shadow roots read) | about 30 ms |
+| First version: walk of up to 3,000 elements at most twice a second | 127 to 276 ms |
+| 0.10.0: elements that cannot have a root skipped, "no root" believed for 10 s, walk paced to about 1% | about 100 ms |
+
+The measurements were taken while other programs were running on the machine, so they compare builds; they are not exact costs. `pnpm run smoke -- --busy-only` repeats the measurement and lists the most expensive functions.

@@ -18,18 +18,19 @@ import { asAuthFlow, decideAiPaste, decideAuth, decideCodeRelay, decideDownload,
 import { downloadName, opsForChoice, sanitizePending, type DownloadOp, type PendingDownload } from '../shared/downloads.ts';
 import { addEntry, HISTORY_KEY, makeEntry, sanitizeHistory, type HistoryAction, type HistoryEntry } from '../shared/history.ts';
 import { localeDir, localeFolder, makeTranslate, parseMessages, pickLocale, type Catalog, type Translate, type UiLocale } from '../shared/i18n.ts';
-import { LEVELS, rank, type CheckedLevel, type RiskLevel } from '../shared/levels.ts';
+import { LEVELS, atLeast, rank, type CheckedLevel, type RiskLevel } from '../shared/levels.ts';
 import type { WarningModel } from '../shared/model.ts';
 import type { ModuleId } from '../shared/modules.ts';
 import * as nav from '../shared/navchain.ts';
 import { isPlatformHint } from '../shared/platform-hints.ts';
-import { looksRunnable } from '../shared/prefilter.ts';
+import { isDeviceUrlCandidate, looksRunnable } from '../shared/prefilter.ts';
 import { fakeWindowHost } from '../shared/drawn-window.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
 import { isLoopbackHost, isSignInCodeLink } from '../shared/signin-code.ts';
-import type { AckScope, AskPush, AuthReply, ClipboardReply, CodeRelayReply, ContentRequest, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply, WindowReply, CodePasteReply } from '../shared/protocol.ts';
+import type { AckScope, AskPush, AuthReply, ClipboardReply, CodeRelayReply, ContentRequest, HandoutReply, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply, WindowReply, CodePasteReply } from '../shared/protocol.ts';
 import { applyManaged, importSettings, keepLocked, parseManaged, sanitizeHelper, sanitizeSettings, SETTINGS_KEY, type ManagedPolicy, type Settings } from '../shared/settings.ts';
 import { hostOf, isHttpUrl, originPath } from '../shared/sites.ts';
+import { addHandout, recentHandouts, sanitizeHandouts } from '../shared/user-code.ts';
 import * as models from './models.ts';
 
 /** The part of the engine the extension uses. */
@@ -116,6 +117,7 @@ const WARM_TEXT = 'This is an ordinary page with a few plain sentences that say 
 const WIDE_CHARACTER = String.fromCharCode(0x2014);
 const NAV_KEY = 'nav';
 const ACK_KEY = 'acks';
+const HANDOUT_KEY = 'handouts';
 const DOWNLOADS_KEY = 'downloads';
 /** Browser-owned sites where no extension may run content scripts. */
 const RESTRICTED_HOSTS = ['chromewebstore.google.com', 'chrome.google.com', 'microsoftedge.microsoft.com', 'addons.mozilla.org'];
@@ -399,6 +401,27 @@ export function createCore(deps: CoreDeps) {
       }
     }
     const flow = asAuthFlow(best?.meta?.['flow']);
+    // A web page handed out a code a moment ago and now a device-code page is open. When that page sent the
+    // person here, or showed them where to go, treat it as the page they came from, however they came
+    // (pop-up, new tab, typed address). A copied code alone (a coupon has the same shape) counts for nothing.
+    // The engine decides whether the site is unrelated to the identity provider.
+    let handed = false;
+    if (flow === 'device-code') {
+      const here = hostOf(url);
+      const marks = recentHandouts(sanitizeHandouts(await deps.session.get(HANDOUT_KEY).catch(() => undefined), deps.now()), deps.now());
+      const led = candidates.map((c) => hostOf(c));
+      for (const { host, pointed } of marks.slice(0, 5)) {
+        if (host === here || (!pointed && !led.includes(host))) continue;
+        const v = safe(() => engine.analyzeAuthFlow(url, { referrer: `https://${host}/` }));
+        if (!v || !atLeast(v.level, 'high') || asAuthFlow(v.meta?.['flow']) !== 'device-code') continue;
+        if (!best || rank(v.level) >= rank(best.level)) {
+          best = v;
+          from = host;
+          handed = true;
+        }
+        break;
+      }
+    }
     let arrival = nav.arrival(state, sender.tabId);
     if (arrival === 'external' && isHttpUrl(req.referrer)) arrival = 'link';
     const decision = decideAuth(levelOf(best), flow, arrival);
@@ -407,9 +430,36 @@ export function createCore(deps: CoreDeps) {
     if (ui === 'interstitial' && (await isAcked(ackKey(sender, 'auth')))) ui = 'banner';
     const c = await context();
     const provider = typeof best.meta?.['provider'] === 'string' ? best.meta['provider'] : '';
-    const model = models.authModel(c, { verdict: localized(best, c.locale), flow, provider, level: decision.level, blocking: ui === 'interstitial', arrival, raised: decision.raised, from });
+    const model = models.authModel(c, { verdict: localized(best, c.locale), flow, provider, level: decision.level, blocking: ui === 'interstitial', arrival, raised: decision.raised, from, handed });
     void record(url, 'authFlow', decision.level, model.ruleIds, 'warned');
     return { ui, model };
+  }
+
+  /**
+   * A page put a code-shaped text on the clipboard. Remember the site for 15 minutes (host, time and
+   * "pointed at a device-code page", in memory); show a banner there when it does point at one.
+   */
+  async function codeHandout(req: Extract<ContentRequest, { type: 'code-handout' }>, sender: Sender): Promise<HandoutReply> {
+    const settings = await getSettings();
+    const url = sender.tabUrl;
+    const host = hostOf(url);
+    if (!settings.modules.authFlow || !isHttpUrl(url) || !host || isTrusted(settings, url)) return { ui: 'none' };
+    const pointed = isDeviceUrlCandidate(req.target);
+    await memory
+      .run(async () => {
+        const marks = sanitizeHandouts(await deps.session.get(HANDOUT_KEY).catch(() => undefined), deps.now());
+        await deps.session.set(HANDOUT_KEY, addHandout(marks, host, deps.now(), pointed));
+      })
+      .catch(() => undefined);
+    if (sender.frameId !== 0 || !pointed) return { ui: 'none' };
+    // The identity provider's own pages (its help pages, its web terminal) may show a code beside their own link:
+    // the engine says whether this site is unrelated to the page it points at.
+    const v = safe(() => engine.analyzeAuthFlow(req.target, { referrer: url }));
+    if (!v || !atLeast(v.level, 'high') || asAuthFlow(v.meta?.['flow']) !== 'device-code') return { ui: 'none' };
+    const c = await context();
+    const model = models.codeLureModel(c);
+    void record(url, 'authFlow', model.level, model.ruleIds, 'warned');
+    return { ui: 'banner', model };
   }
 
   async function checkPage(req: Extract<ContentRequest, { type: 'check-page' }>, sender: Sender): Promise<PageReply> {
@@ -529,6 +579,8 @@ export function createCore(deps: CoreDeps) {
         return checkPage(req, sender);
       case 'check-support':
         return checkSupport(req, sender);
+      case 'code-handout':
+        return codeHandout(req, sender);
       case 'check-push':
         return checkPush(req, sender);
       case 'check-code-relay':

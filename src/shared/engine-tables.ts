@@ -217,3 +217,23 @@ export const AUTH_HINTS: ReadonlyArray<{ readonly host?: string; readonly hostRe
   { host: "dropbox.com", paths: ["/oauth2/authorize"] },
   { host: "discord.com", paths: ["/oauth2/authorize","/api/oauth2/authorize"] },
 ];
+
+/** The device-code pages alone (engine `DEVICE_CODE_ENDPOINTS`): where a code typed in adds a device or an app to the account. */
+export const DEVICE_HINTS: ReadonlyArray<{ readonly host?: string; readonly hostRe?: RegExp; readonly paths: readonly string[] }> = [
+  { host: "microsoft.com", paths: ["/devicelogin","/link"] },
+  { host: "www.microsoft.com", paths: ["/devicelogin","/link"] },
+  { host: "aka.ms", paths: ["/devicelogin"] },
+  { host: "login.microsoftonline.com", paths: ["/{tenant}/oauth2/deviceauth","/{tenant}/oauth2/v2.0/deviceauth"] },
+  { host: "login.microsoft.com", paths: ["/{tenant}/oauth2/deviceauth","/{tenant}/oauth2/v2.0/deviceauth"] },
+  { host: "login.live.com", paths: ["/oauth20_remoteconnect.srf"] },
+  { host: "github.com", paths: ["/login/device"] },
+  { host: "google.com", paths: ["/device"] },
+  { host: "www.google.com", paths: ["/device"] },
+  { hostRe: /^device\.sso\.[a-z0-9-]{2,30}\.amazonaws\.com$/, paths: ["/"] },
+  { hostRe: /^[a-z0-9-]{1,63}\.awsapps\.com$/, paths: ["/start"] },
+  { hostRe: /^[a-z0-9-]{1,63}\.okta(?:preview)?\.com$/, paths: ["/activate"] },
+  { host: "login.salesforce.com", paths: ["/setup/connect"] },
+  { host: "test.salesforce.com", paths: ["/setup/connect"] },
+  { hostRe: /^[a-z0-9-]{1,80}\.my\.salesforce\.com$/, paths: ["/setup/connect"] },
+  { hostRe: /^[a-z0-9-]{1,63}(?:\.[a-z]{2})?\.auth0\.com$/, paths: ["/activate"] },
+];

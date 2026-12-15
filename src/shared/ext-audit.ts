@@ -25,7 +25,7 @@ export interface ExtensionFacts {
 type AuditLevel = 'review' | 'note' | 'ok';
 
 /** Each reason has a message `audit_r_<reason>` in the catalogs. */
-export const AUDIT_REASONS = ['perm_increase', 'sideload', 'not_store', 'debugger', 'native', 'proxy', 'all_sites', 'cookies', 'web_request', 'clipboard', 'management', 'history', 'dev', 'admin'] as const;
+export const AUDIT_REASONS = ['perm_increase', 'sideload', 'not_store', 'dev_powerful', 'debugger', 'native', 'proxy', 'all_sites', 'cookies', 'web_request', 'clipboard', 'management', 'history', 'dev', 'admin'] as const;
 type AuditReason = (typeof AUDIT_REASONS)[number];
 
 export interface AuditItem {
@@ -61,7 +61,12 @@ function auditOne(ext: ExtensionFacts): AuditItem {
 
   // Where it came from.
   if (ext.disabledReason === 'permissions_increase') review.push('perm_increase');
+  // Loaded from a folder, with access to every site and to cookies, history or web traffic: the shape of
+  // the extensions that malware installers register themselves (Microsoft Security Blog, 2026-12-08). A
+  // developer's own work in progress has the same shape, so the wording asks "did you load it yourself?".
+  const powerful = allSites && (perms.has('cookies') || perms.has('history') || perms.has('webRequest') || perms.has('webRequestBlocking') || perms.has('debugger') || perms.has('nativeMessaging') || perms.has('proxy'));
   if (ext.installType === 'sideload') review.push('sideload');
+  else if (ext.installType === 'development' && powerful) review.push('dev_powerful');
   else if (ext.installType === 'development') note.push('dev');
   else if (ext.installType === 'admin') info.push('admin');
   if (ext.installType === 'normal' && typeof ext.updateUrl === 'string' && ext.updateUrl !== '' && !updatesFromStore(ext.updateUrl)) review.push('not_store');

@@ -29,6 +29,11 @@ export type ContentRequest =
   | { type: 'check-clipboard'; text: string; pageText: string; source: PasteSource; tampered: boolean }
   | { type: 'check-login'; title: string; pageText: string; referrer: string }
   | { type: 'check-auth'; referrer: string }
+  /**
+   * The page put a text shaped like a device sign-in code on the clipboard. The code itself is not sent.
+   * `target`: the device-code page that this page links to or names ('' when it shows none).
+   */
+  | { type: 'code-handout'; target: string }
   | { type: 'check-page'; pageText: string }
   /** Fake support alert check. `trapped`: the page is in full screen, holds the pointer or locked the keyboard; `keys`: only the keyboard. */
   | { type: 'check-support'; pageText: string; trapped: boolean; keys?: boolean }
@@ -84,6 +89,10 @@ export interface LoginReply {
 }
 export interface AuthReply {
   ui: 'none' | 'banner' | 'interstitial';
+  model?: unknown;
+}
+export interface HandoutReply {
+  ui: 'none' | 'banner';
   model?: unknown;
 }
 export interface PageReply {
@@ -149,6 +158,8 @@ export function parseContentRequest(raw: unknown): ContentRequest | null {
       return { type: 'check-login', title: s(r['title'], LIMITS.title), pageText: s(r['pageText'], LIMITS.loginText), referrer: s(r['referrer'], LIMITS.url) };
     case 'check-auth':
       return { type: 'check-auth', referrer: s(r['referrer'], LIMITS.url) };
+    case 'code-handout':
+      return { type: 'code-handout', target: s(r['target'], LIMITS.url) };
     case 'check-page':
       if (typeof r['pageText'] !== 'string') return null;
       return { type: 'check-page', pageText: clip(r['pageText'], LIMITS.pageText) };
@@ -223,7 +234,7 @@ export function parsePageRequest(raw: unknown): PageRequest | null {
 }
 
 /** Names of the request types a content script may send. Everything else needs an extension page as sender. */
-export const CONTENT_TYPES: readonly string[] = ['check-clipboard', 'check-login', 'check-auth', 'check-page', 'check-support', 'check-push', 'check-code-relay', 'check-window', 'check-code-paste', 'check-secrets', 'report', 'ack', 'leave', 'ask-top', 'show-top'];
+export const CONTENT_TYPES: readonly string[] = ['check-clipboard', 'check-login', 'check-auth', 'code-handout', 'check-page', 'check-support', 'check-push', 'check-code-relay', 'check-window', 'check-code-paste', 'check-secrets', 'report', 'ack', 'leave', 'ask-top', 'show-top'];
 
 export function isContentType(raw: unknown): boolean {
   return typeof raw === 'object' && raw !== null && CONTENT_TYPES.includes((raw as Record<string, unknown>)['type'] as string);

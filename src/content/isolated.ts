@@ -25,17 +25,19 @@ import type { RiskLevel } from '../shared/levels.ts';
 import { parseModel, type WarningModel } from '../shared/model.ts';
 import type { ModuleId } from '../shared/modules.ts';
 import { isPlatformHint } from '../shared/platform-hints.ts';
-import { hasInstructionHint, hasScareHint, isAuthUrlCandidate, looksRunnable, mightHoldSecret, needsCommandCheck } from '../shared/prefilter.ts';
+import { hasInstructionHint, hasScareHint, isAuthUrlCandidate, findDeviceAddress, isDeviceUrlCandidate, looksRunnable, mightHoldSecret, needsCommandCheck } from '../shared/prefilter.ts';
+import { looksLikeUserCode } from '../shared/user-code.ts';
 import { fakeWindowHost } from '../shared/drawn-window.ts';
 import { hasCodeRelayHint, isCodeField, type FieldInfo } from '../shared/code-relay.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
 import { isLoopbackHost, isSignInCodeLink } from '../shared/signin-code.ts';
-import { LIMITS, type AuthReply, type ClipboardReply, type CodeRelayReply, type ContentRequest, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply, type CodePasteReply, type WindowReply } from '../shared/protocol.ts';
+import { LIMITS, type AuthReply, type ClipboardReply, type CodeRelayReply, type ContentRequest, type HandoutReply, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply, type CodePasteReply, type WindowReply } from '../shared/protocol.ts';
 import { DEFAULT_AI_SITES, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { matchesSite } from '../shared/sites.ts';
 import { clip, displaySample } from '../shared/text.ts';
 import { createIsoChannel } from './channel-iso.ts';
-import { deepActive, insertText, saveTarget, type SavedTarget } from './insert.ts';
+import { collectRoots, deepActive, parentAcross, rootText, shadowOf } from './deep.ts';
+import { insertText, saveTarget, type SavedTarget } from './insert.ts';
 import { createUi, type ModalHandle } from './ui.ts';
 import { createRelayUi } from './ui-relay.ts';
 
@@ -187,9 +189,63 @@ function localModel(kind: 'paste-block' | 'unchecked' | 'ai-unchecked', text = '
   };
 }
 
+let rootsCache: { at: number; roots: ShadowRoot[]; keep: number } | null = null;
+/** When an element was last found to have no shadow root. Asking the browser is the costly part of the walk, so "no" is believed for ten seconds. */
+const rootless = new WeakMap<Element, number>();
+const ROOTLESS_MS = 10_000;
+
+/**
+ * The page's shadow roots, open and closed (not our own warning). Collected at most twice a second, and
+ * less often on a page where the walk is slow: the walk may use about 1% of the time, so a walk that took
+ * 10 ms is repeated no sooner than a second later. An element without a root is not asked about again for ten seconds.
+ */
+function shadowRoots(): ShadowRoot[] {
+  const now = Date.now();
+  if (rootsCache && now - rootsCache.at < rootsCache.keep) return rootsCache.roots;
+  const started = performance.now();
+  let roots: ShadowRoot[] = [];
+  try {
+    roots = collectRoots<Element, ShadowRoot>(
+      doc,
+      (el) => {
+        const none = rootless.get(el);
+        if (none !== undefined && now - none < ROOTLESS_MS) return null;
+        const root = shadowOf(el);
+        if (!root) rootless.set(el, now);
+        return root;
+      },
+      (el) => ui.isHost(el),
+    );
+  } catch {
+    // only the page's ordinary content is read
+  }
+  rootsCache = { at: now, roots, keep: Math.min(5000, Math.max(500, Math.round((performance.now() - started) * 100))) };
+  return roots;
+}
+
+/** All matches in the page and inside its shadow roots. */
+function queryDeep<T extends Element>(selector: string, limit: number): T[] {
+  const out: T[] = [];
+  for (const scope of [doc, ...shadowRoots()]) {
+    if (out.length >= limit) break;
+    for (const el of scope.querySelectorAll<T>(selector)) {
+      if (out.length >= limit) break;
+      out.push(el);
+    }
+  }
+  return out;
+}
+
+/** The text people can see on the page, including text inside shadow roots (which `innerText` leaves out). */
 function pageText(max: number): string {
   try {
-    return clip(doc.body?.innerText ?? '', max);
+    let text = doc.body?.innerText ?? '';
+    for (const root of shadowRoots()) {
+      if (text.length >= max) break;
+      const more = rootText(root, max - text.length);
+      if (more !== '') text += `\n${more}`;
+    }
+    return clip(text, max);
   } catch {
     return '';
   }
@@ -420,8 +476,42 @@ function selectedText(): string {
   return text;
 }
 
+let lastHandout = 0;
+
+/** The page where a typed code adds a device to an account, when this page links to one or names one ('' when not). */
+function devicePageShown(): string {
+  try {
+    for (const el of queryDeep<HTMLElement>('a[href], form[action]', 400)) {
+      const address = el instanceof HTMLAnchorElement ? el.href : el instanceof HTMLFormElement ? el.action : '';
+      if (isDeviceUrlCandidate(address)) return address;
+    }
+  } catch {
+    // fall through to the text
+  }
+  return findDeviceAddress(pageText(LIMITS.pageText));
+}
+
+/**
+ * A code-shaped text went to the clipboard (a device sign-in code has this shape, and so has a coupon).
+ * Tell the service worker that this site handed out a code; it shows a banner when the page also points
+ * at a device-code page. The code itself stays here.
+ */
+function codeHandout(): void {
+  const now = Date.now();
+  if (!alive || now - lastHandout < 10_000) return;
+  lastHandout = now;
+  // Shortly after, so that a link the page shows together with the code is already there.
+  setTimeout(() => {
+    void ask<HandoutReply>({ type: 'code-handout', target: __TOP_FRAME__ ? devicePageShown() : '' }, PASSIVE_TIMEOUT_MS).then((reply) => {
+      const model = reply && reply.ui === 'banner' ? parseModel(reply.model) : null;
+      if (model) showNotice(model);
+    });
+  }, 300);
+}
+
 function settleCopy(c: CopyContext): void {
   for (const candidate of copyCandidates(c)) {
+    if (looksLikeUserCode(candidate.text)) codeHandout();
     if (needsCommandCheck(candidate.text)) void guardWrite(candidate.text, candidate.source).catch(() => undefined);
   }
 }
@@ -479,6 +569,7 @@ function onUp(m: UpMessage): void {
   switch (m.kind) {
     case 'w':
     case 'W':
+      if (looksLikeUserCode(m.text)) codeHandout();
       if (!alive || !needsCommandCheck(m.text)) {
         channel?.reply(m.id, true); // answered during the page's own call: nothing is delayed
         return;
@@ -761,11 +852,20 @@ const login: { state: 'idle' | 'checking' | 'done'; ui: LoginUi; model: WarningM
 const isPassword = (node: unknown): node is HTMLInputElement => node instanceof HTMLInputElement && node.type === 'password';
 
 function eventField(e: Event): unknown {
+  let first: unknown = e.target;
   try {
-    return e.composedPath()[0];
+    first = e.composedPath()[0];
   } catch {
-    return e.target;
+    // keep the target
   }
+  // An event from inside a closed shadow root arrives with the element that holds the root as its target.
+  // For typing and focus the box in question is the focused one.
+  try {
+    if (first instanceof Element && shadowOf(first)) return deepActive(doc) ?? first;
+  } catch {
+    // keep what the event says
+  }
+  return first;
 }
 
 function showLoginModal(): void {
@@ -833,7 +933,7 @@ let scanTimer: ReturnType<typeof setTimeout> | undefined;
 function scanForPassword(): void {
   scanTimer = undefined;
   try {
-    if (doc.querySelector('input[type="password" i]')) checkLogin();
+    if (doc.querySelector('input[type="password" i]') || queryDeep('input[type="password" i]', 1).length > 0) checkLogin();
   } catch {
     // ignore
   }
@@ -865,15 +965,15 @@ function layerTexts(layer: Element, below: DOMRect): string[] {
 
 /** The sign-in site a box drawn over the page pretends to be, or null. */
 function findFakeWindow(): string | null {
-  const targets = doc.querySelectorAll('iframe, input[type="password" i]');
+  const targets = queryDeep('iframe, input[type="password" i]', 20);
   for (let i = 0; i < targets.length && i < 20; i++) {
     const target = targets[i];
     if (!target) continue;
     const rect = target.getBoundingClientRect();
     if (rect.width < 120 || rect.height < 20) continue;
     // The nearest ancestor drawn on its own layer (fixed or absolute): the fake window or its backdrop.
-    let layer: Element | null = target.parentElement;
-    for (let depth = 0; layer && depth < 15; depth++, layer = layer.parentElement) {
+    let layer: Element | null = parentAcross(target);
+    for (let depth = 0; layer && depth < 15; depth++, layer = parentAcross(layer)) {
       const position = w.getComputedStyle(layer).position;
       if (position === 'fixed' || position === 'absolute') break;
     }
@@ -1091,7 +1191,7 @@ function fieldInfo(node: unknown): FieldInfo | null {
 function fieldWords(): string {
   const out: string[] = [];
   try {
-    for (const node of doc.querySelectorAll<HTMLInputElement>('input:not([type="hidden" i]), textarea')) {
+    for (const node of queryDeep<HTMLInputElement>('input:not([type="hidden" i]), textarea', 200)) {
       if (out.length >= 40) break;
       if (node.offsetParent === null && node.getClientRects().length === 0) continue; // not shown
       const words = [node.getAttribute('placeholder') ?? '', node.getAttribute('aria-label') ?? ''].map((x) => clip(x.trim(), 80)).filter((x, i, all) => x !== '' && all.indexOf(x) === i);

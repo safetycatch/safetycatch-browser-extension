@@ -1,6 +1,8 @@
 // Copyright 2026 The SafetyCatch Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import { deepActive } from './deep.ts';
+
 /**
  * Put text into the editor the person was pasting into, after the AI-chat
  * paste guard held the paste back. Works with plain text fields and with rich
@@ -20,12 +22,6 @@ type TextField = HTMLTextAreaElement | HTMLInputElement;
 
 const isTextField = (el: Element | null): el is TextField => el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
 
-/** The focused element, looking through open shadow roots. */
-export function deepActive(doc: Document): Element | null {
-  let el: Element | null = doc.activeElement;
-  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
-  return el;
-}
 
 /** Remember where the caret is before a dialog takes the focus away. */
 export function saveTarget(doc: Document): SavedTarget {

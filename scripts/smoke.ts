@@ -5,6 +5,7 @@
 //   npm run build && npm run smoke            functional checks
 //   npm run smoke -- --perf                   also measures the added page-load cost
 //   npm run smoke -- --load-only              only the page-load cost, twice (quick, for comparing two builds)
+//   npm run smoke -- --only=lure              only the groups of checks whose name contains the text
 //
 // It loads the built extension (dist/chrome) into headless Chrome or Edge with
 // a throw-away profile and drives the harmless pages in test/pages/ with real,
@@ -34,6 +35,8 @@ const extensionDir = join(root, 'dist', 'chrome');
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const PERF = process.argv.includes('--perf');
 const LOAD_ONLY = process.argv.includes('--load-only');
+/** `--busy-only`: only the busy-page CPU cost, with the extension functions that used the most time. */
+const BUSY_ONLY = process.argv.includes('--busy-only');
 /**
  * `--policy` (Windows, administrator terminal): set family-safety settings through the browser's
  * policy registry (HKEY_LOCAL_MACHINE, as docs/MANAGED.md describes) for this test build's extension
@@ -42,6 +45,8 @@ const LOAD_ONLY = process.argv.includes('--load-only');
  */
 const POLICY = process.argv.includes('--policy') && process.platform === 'win32';
 const VERBOSE = process.argv.includes('--verbose');
+/** `--only=<text>`: run only the groups whose name contains the text (while working on one protection). */
+const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length) ?? '';
 /** `--shots=<folder>`: save a screenshot of each main warning there (for design review and store images). */
 const SHOTS = process.argv.find((a) => a.startsWith('--shots='))?.slice('--shots='.length) ?? '';
 /** Upper limit for the functional checks. */
@@ -496,7 +501,7 @@ interface BusyCost {
  * scripts, and the number of layouts (Performance.getMetrics; content scripts run on the same thread). Median of `runs`.
  */
 interface CpuProfile {
-  nodes: Array<{ id: number; callFrame: { url: string } }>;
+  nodes: Array<{ id: number; callFrame: { url: string; functionName?: string; lineNumber?: number; columnNumber?: number } }>;
   samples?: number[];
   timeDeltas?: number[];
 }
@@ -509,6 +514,21 @@ function ownTime(p: CpuProfile): number {
   let us = 0;
   for (let i = 1; i < samples.length; i++) if (mine.has(samples[i - 1] as number)) us += deltas[i] ?? 0;
   return us / 1000;
+}
+
+/** The extension functions that used the most CPU, for finding what a change made slower (`--busy-only`). */
+function ownTop(p: CpuProfile, count: number): string[] {
+  const byId = new Map(p.nodes.map((n) => [n.id, n]));
+  const cost = new Map<string, number>();
+  const samples = p.samples ?? [];
+  const deltas = p.timeDeltas ?? [];
+  for (let i = 1; i < samples.length; i++) {
+    const f = byId.get(samples[i - 1] as number)?.callFrame;
+    if (!f || !f.url.startsWith('chrome-extension://')) continue;
+    const key = `${f.functionName || '(anonymous)'} ${f.url.split('/').pop()}:${(f.lineNumber ?? 0) + 1}:${f.columnNumber ?? 0}`;
+    cost.set(key, (cost.get(key) ?? 0) + (deltas[i] ?? 0) / 1000);
+  }
+  return [...cost.entries()].sort((a, b) => b[1] - a[1]).slice(0, count).map(([k, v]) => `${v.toFixed(1)} ms  ${k}`);
 }
 
 async function measureBusy(l: Launched, port: number, runs: number, seconds: number): Promise<BusyCost> {
@@ -524,6 +544,7 @@ async function measureBusy(l: Launched, port: number, runs: number, seconds: num
     const { profile } = (await tab.send('Profiler.stop')) as { profile: CpuProfile };
     const { metrics } = (await tab.send('Performance.getMetrics')) as { metrics: Array<{ name: string; value: number }> };
     const m = (name: string): number => metrics.find((x) => x.name === name)?.value ?? 0;
+    if (BUSY_ONLY) console.log(`BUSY  run ${i + 1}: own ${ownTime(profile).toFixed(1)} ms\n        ${ownTop(profile, 10).join('\n        ')}`);
     all.push({ own: ownTime(profile), task: m('TaskDuration') * 1000, layout: m('LayoutDuration') * 1000, layouts: m('LayoutCount'), script: m('ScriptDuration') * 1000 });
     await l.cdp.send('Target.closeTarget', { targetId: tab.targetId });
   }
@@ -554,6 +575,13 @@ async function main(): Promise<void> {
     await pages.close();
     process.exit(0);
   }
+  if (BUSY_ONLY) {
+    const withExt = await launch(found[0] as string, true);
+    await measureBusy(withExt, port, 2, 20);
+    await stop(withExt);
+    await pages.close();
+    process.exit(0);
+  }
   const site = `http://localhost:${port}`;
   const results: string[] = [];
   let failed = 0;
@@ -566,6 +594,7 @@ async function main(): Promise<void> {
   let diagnose: () => Promise<string> = async () => '';
   /** Run one group of checks; an exception fails the group but lets the others run. */
   const group = async (name: string, body: () => Promise<void>): Promise<void> => {
+    if (ONLY !== '' && !name.includes(ONLY)) return;
     const started = Date.now();
     try {
       await body();
@@ -696,6 +725,22 @@ async function main(): Promise<void> {
       }
     });
 
+    await group('warning that a page tries to freeze or cover', async () => {
+      for (const [after, what] of [['inert', 'freezes the whole page (inert)'], ['modal', 'opens its own modal dialog over everything']] as const) {
+        await tab.goto(`${site}/fake-captcha.html?after=${after}`);
+        await tab.click('#verify');
+        await tab.waitUi((v) => v.modalText.includes('secretly copied'), `the paste warning (${after})`);
+        const end = Date.now() + 5000;
+        while (Date.now() < end && (await tab.ev<string>('String(document.body.dataset.after)')) === 'undefined') await sleep(100);
+        await sleep(900); // longer than the warning's own 400 ms check
+        const onTop = await tab.ev<string>('(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return e ? (e.id || e.tagName) : "nothing"; })()');
+        await tab.press('Keep it removed');
+        await sleep(400);
+        const left = (await tab.ui()).modalText.trim();
+        check(`a page that ${what} after the warning: the warning stays on top and its button still works`, left === '' && onTop !== 'cover', `on top at the centre: ${onTop}; warning still open: ${left !== ''}; page said: ${await tab.ev<string>('String(document.body.dataset.after)')}`);
+      }
+    });
+
     await group('paste guard: a copy made behind the hooks', async () => {
       results.push(`INFO  new frames reached without the frame element: ${routes.join('; ')}`);
       await tab.goto(`${site}/fake-captcha.html?show=1`);
@@ -713,6 +758,15 @@ async function main(): Promise<void> {
       const now = await readClipboard();
       check('a copy made behind the hooks on a page that shows paste-and-run steps: cleared and warned', now.startsWith(NOTE) && wall.modalText.includes('get around clipboard protection'), `clipboard: ${now.slice(0, 100)} | ${wall.modalText.slice(0, 200)}`);
       await tab.press('Keep it removed');
+      await sleep(200);
+
+      // 0.10: the steps sit inside a closed shadow root; they are still read
+      await tab.goto(`${site}/fake-captcha.html?show=1&root=closed`);
+      await sleep(400);
+      await tab.evBehindHooks(`navigator.clipboard.writeText(${JSON.stringify(command)}).then(() => true)`);
+      const inRoot = await tab.waitUi((v) => v.modalText.includes('wants you to paste a command'), 'the warning when the steps are in a closed shadow root').then(() => true, () => false);
+      check('paste-and-run steps inside a closed shadow root are still read', inRoot && (await readClipboard()).startsWith(NOTE));
+      if (inRoot) await tab.press('Keep it removed');
       await sleep(200);
 
       // The same hidden write on a page without such steps is none of our business.
@@ -809,6 +863,20 @@ async function main(): Promise<void> {
       await sleep(200);
       check('look-alike page: typing a password is stopped until the person decides', (await other.ev<string>('document.getElementById("password").value')) === '' && (await other.ui()).modalText.includes('fake PayPal'));
       await cdp.send('Target.closeTarget', { targetId: other.targetId });
+
+      // 0.10: the same form inside a shadow root, which the page's ordinary text and searches do not reach
+      for (const mode of ['open', 'closed']) {
+        const hidden = await Tab.open(cdp);
+        await hidden.goto(`${site}/lookalike-login.html?root=${mode}`);
+        const seen = await hidden.waitUi((v) => v.bannerText.includes('fake PayPal'), `the look-alike banner (${mode} shadow root)`).then(() => true, () => false);
+        check(`look-alike page in ${mode === 'open' ? 'an open' : 'a closed'} shadow root: the form and the brand name are found`, seen, (await hidden.ui()).text.slice(0, 200));
+        await hidden.ev('window.testPassword.focus(), true');
+        await sleep(300);
+        await hidden.type('z');
+        await sleep(250);
+        check(`look-alike page in ${mode === 'open' ? 'an open' : 'a closed'} shadow root: typing a password is stopped`, (await hidden.ev<string>('window.testPassword.value')) === '' && (await hidden.ui()).modalText.includes('fake PayPal'), `value: ${await hidden.ev<string>('window.testPassword.value')}`);
+        await cdp.send('Target.closeTarget', { targetId: hidden.targetId });
+      }
     });
 
     await group('AI-chat paste guard', async () => {
@@ -922,6 +990,42 @@ async function main(): Promise<void> {
       await tab.press('Hold: I started this on my own device', 1900);
       await sleep(300);
       check('device-code interstitial: a deliberate hold lets the person continue', (await tab.ui()).modalText.trim() === '');
+    });
+
+    await group('device-code lure page', async () => {
+      // Runs after the plain device-code checks: a hand-out is remembered for 15 minutes and would change them.
+      const lureTab = await Tab.open(cdp);
+      try {
+        // the honest counterpart first: a shop page that copies a discount code and points at no sign-in page
+        await lureTab.goto(`${site}/device-lure.html?kind=coupon`);
+        await lureTab.click('#get');
+        await sleep(1500);
+        const shop = await lureTab.ui();
+        check('shop page that copies a discount code (same shape as a sign-in code): nothing is shown', (await lureTab.ev<string>('String(document.body.dataset.copied)')) === 'yes' && shop.text.trim() === '', shop.text.slice(0, 200));
+        let deviceUrl = '';
+        for (const host of DEVICE_HOSTS) {
+          const url = `http://${host}:${port}/devicelogin`;
+          if ((await lureTab.goto(url, 6000)) && (await lureTab.ev<string>('document.title')) === 'Enter code') {
+            deviceUrl = url;
+            break;
+          }
+        }
+        if (!deviceUrl) {
+          results.push('SKIP  device-code lure page: the browser forces https for every stand-in host name (see docs/MANUAL_TEST.md)');
+          return;
+        }
+        const calm = await lureTab.waitUi((v) => v.bannerText.includes('Only enter a code here if you started this yourself'), 'the device-code banner after a coupon copy');
+        check('a copied discount code does not change what a device sign-in page shows later (calm banner)', calm.modalText.trim() === '', calm.modalText.slice(0, 200));
+        await lureTab.goto(`${site}/device-lure.html?to=${encodeURIComponent(deviceUrl)}`);
+        await lureTab.click('#get');
+        const banner = await lureTab.waitUi((v) => v.bannerText.includes('Be careful with the code this page gave you'), 'the device-code lure banner');
+        check('device-code lure: a page that copies a code and names a device sign-in page gets a banner', banner.modalText.trim() === '' && banner.bannerText.includes('Enter a code only if'), banner.bannerText.slice(0, 240));
+        await lureTab.click('#open');
+        const wall = await lureTab.waitUi((v) => v.modalText.includes('Only enter a code here if you started this yourself'), 'the device-code interstitial after a lure');
+        check('device-code lure: the sign-in page it leads to shows the full-page warning and says the page gave you a code', wall.modalText.includes('gave you a code a moment ago'), wall.modalText.slice(0, 300));
+      } finally {
+        await cdp.send('Target.closeTarget', { targetId: lureTab.targetId }).catch(() => undefined);
+      }
     });
 
     await group('fake support alert', async () => {

@@ -19,6 +19,7 @@ import type { ModalHandle, Ui } from './ui.ts';
 export function createRelayUi(askTop: (model: WarningModel) => Promise<unknown>, showTop: (model: WarningModel) => void): Ui {
   return {
     owns: () => false,
+    isHost: () => false,
     modal(model, onButton) {
       let open = true;
       const handle: ModalHandle = {
