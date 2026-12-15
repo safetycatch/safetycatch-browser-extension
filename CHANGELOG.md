@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-15
+
+Rebuilt with detection engine 0.1.29.
+
+### Changed
+
+- **The short Microsoft device address is recognised.** `login.microsoft.com/device` and `login.microsoftonline.com/device` redirect to the page where a device code is typed (checked on 2026-12-12). A lure page that names one of them, and a visit to one of them from an unrelated site, now get the same warnings as the long address.
+- From the engine: fewer false alarms on honest messages that warn about gift cards, remote access and "safe account" calls, on links to government sites, and on commands for printers and shares on the local network; download commands that pass through a decoding step before a shell are caught.
+- 330 unit tests, 77 browser checks.
+
 ## [0.10.0] - 2026-12-15
 
 Device-code lure pages, pages that hide inside shadow roots, and a warning that a page cannot freeze or cover. From a second round of research against 2026 threat reports.

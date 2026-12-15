@@ -45,6 +45,10 @@ test('device pages: the device-code endpoints alone, found in links and in plain
   assert.equal(findDeviceAddress('Read more at example.com/devicelogin or microsoft.com/windows.'), '');
   assert.equal(findDeviceAddress('No address here. Version 2.0/beta is out.'), '');
   assert.equal(findDeviceAddress(undefined), '');
+  // 0.10.1 (engine 0.1.29): the short Microsoft address that redirects to the device page
+  for (const url of ['https://login.microsoft.com/device', 'https://login.microsoftonline.com/device']) assert.equal(isDeviceUrlCandidate(url), true, url);
+  assert.equal(isDeviceUrlCandidate('https://login.microsoft.com/devices-help'), false);
+  assert.equal(findDeviceAddress('Go to login.microsoft.com/device and type the code.'), 'https://login.microsoft.com/device');
 });
 
 test('protocol: a hand-out message carries the page it points at and nothing else', () => {
