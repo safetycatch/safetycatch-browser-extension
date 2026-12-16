@@ -17,6 +17,8 @@ export interface IsoChannel {
   verify(): void;
   /** Tell the page world to stop gating (the extension was updated or removed). */
   passive(): void;
+  /** 0.15.0: suspend (true) or give back (false) the page's Web Audio while a fake-support warning is shown. */
+  quiet(on: boolean): void;
   /** Re-attach our listeners. `document.open()` erases every listener on the window. */
   ensure(): void;
 }
@@ -77,6 +79,7 @@ export function createIsoChannel(w: Target, fillRandom: (bytes: Uint8Array<Array
     reply: (id, allow) => sendDown({ id, allow }, true),
     verify: () => sendDown({ control: 'verify' }, false),
     passive: () => sendDown({ control: 'passive' }, bound),
+    quiet: (on: boolean) => sendDown({ control: on ? 'quiet' : 'loud' }, false),
     ensure,
   };
 }

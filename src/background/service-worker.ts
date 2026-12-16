@@ -130,7 +130,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (req) job = handlePage(req);
   } else if (sender.tab && typeof sender.tab.id === 'number' && isContentType(message)) {
     const req = parseContentRequest(message);
-    if (req) job = core.handleContent(req, { tabId: sender.tab.id, frameId: sender.frameId ?? 0, tabUrl: sender.tab.url ?? sender.url ?? '', frameUrl: sender.url ?? '' });
+    if (req) job = core.handleContent(req, { tabId: sender.tab.id, frameId: sender.frameId ?? 0, tabUrl: sender.tab.url ?? sender.url ?? '', frameUrl: sender.url ?? '', audible: sender.tab.audible === true });
   }
   if (!job) return false;
   job.then(

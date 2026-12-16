@@ -90,6 +90,14 @@ What a page can do with that knowledge:
 
 We do not treat fingerprinting as a vulnerability unless it exposes extension internals (settings, history, the channel token) or lets a page change the extension's behaviour. No extension resource is web-accessible, and no extension identifier is written into pages.
 
+### Hiding instructions from the hidden-text check (0.15.0)
+
+The check for hidden instructions aimed at AI assistants reads text that the page hides by style (not drawn, see-through, a font under 3 px, a box of 1 px, clipped by an empty parent, off the page, indented away, or in the background colour) and HTML comments, but only after the page's whole text (seen or not) contains words addressed to an AI. A page can avoid it: text in a picture or a canvas, attributes and `<meta>` tags, text added after the second read (about 9 seconds after loading), a background picture behind same-coloured text, other wording or another language, or splitting the request across places more than a few hundred characters apart. The check warns; it does not stand between the page and an AI assistant, and it cannot tell whether one is in use. The service worker checks the reported text again, so a page that forges the request only gets itself a warning.
+
+### Web Audio held on fake support pages (0.15.0)
+
+The page-world hook notes up to 8 Web Audio contexts when a node is connected, and suspends them (and turns their `resume()` into a no-op) only while a full-page fake-support warning is shown. A page can get past this with audio from a context it never connects through the hooked function in this realm (for example from a frame of another origin), but the tab is muted at the same time, so the hold is a second layer.
+
 ### Abusing the escape hatches
 
 - "Trust this site" can only be set from the popup or options page, needs a press-and-hold in the popup, has an end date by default (1 day), and is listed in the options page. Wildcards over public suffixes (`*.co.uk`) and over publish-anything platforms (`*.github.io`) are refused using the engine's Public Suffix List and platform list.

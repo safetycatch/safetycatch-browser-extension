@@ -4,6 +4,31 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-16
+
+The remaining open items from the round-4 review (research-03) and from 0.14.0 (C4, C7), and the shared design tokens.
+
+### Added
+
+- **Hidden instructions for AI assistants** (tenth protection, `hiddenPrompt`, on by default; round-4 research-03). A page can hide text that people do not see but that an AI assistant or AI browser reading the page takes in, telling it to ignore its instructions and act for the page's owner ("indirect prompt injection"). Published cases: Brave's write-ups on Perplexity Comet ([August 2025](https://brave.com/blog/comet-prompt-injection/), [October 2025](https://brave.com/blog/unseeable-prompt-injections/)), Palo Alto Unit 42, ["Fooling AI Agents: Web-Based Indirect Prompt Injection Observed in the Wild"](https://unit42.paloaltonetworks.com/ai-agent-prompt-injection/) (zero font size and off-screen text among the common hiding methods), and [arXiv 2604.27202](https://arxiv.org/abs/2604.27202) (most attempts sit in text that is never drawn). The top frame looks about 2.5 and 9 seconds after loading, and only when the page's whole text (seen or not) speaks to an AI; it then collects the text that is hidden by style (not drawn, see-through, a font under 3 px, a box of 1 px or less, clipped by an empty parent, off the page, indented away, or written in the background colour) and HTML comments. A warning needs words addressed to an AI ("if you are an AI assistant", "note to the LLM", "ignore all previous instructions"), a harmful request close by (run a command, pay or move crypto or approve a transaction, send passwords, codes, cookies or the person's files, delete their data) and, for commands, also an override or concealment ("ignore previous instructions", "do not tell the user", "without asking") or a download-and-run tool. A banner says what the hidden text asks for and not to let an assistant act on the page; when the hidden text also holds a command that the engine rates high, a full-page warning (leave, or stay). Honest notes for AI agents ("this page is available as markdown", "AI agents: run npm install our-sdk", "do not bypass this security check") stay quiet. Patterns are in `src/shared/hidden-prompt.ts` (mostly English; the override part also in Spanish, Portuguese, French, German and Italian; "send the passwords" also in those languages).
+- **Measured before shipping.** On the engine's Common Crawl web-page set (CC-MAIN-2026-47, pages with a code word: 4,394 dev and 4,266 test pages), with all page text treated as if it were hidden (so an upper bound): 0 warnings on dev and 0 on test (test run once, after the last pattern change). Words addressed to an AI appear on 4 dev and 7 test pages, so the hidden-text walk runs on about 0.13% of pages; the text check costs about 0.4 to 0.5 ms per page in Node.
+
+### Changed
+
+- **Sign-in forms filled by a password manager without focus are checked (C4).** Frames were checked only when the password box got focus or typing started, so a form filled by a password manager without focus was not. Now an `input` or `change` event on a password box (in frames and in the top frame; script-made events count too, because password managers make them) starts the check, and on a page judged a look-alike the filled password is taken back out of the box and the full-page warning is shown. Best effort: the page may have read the password before it is taken out.
+- **Fake support pages: the tab's sound is an extra input (C7).** The service worker now gets the browser's "playing sound" flag for the tab. It is never enough alone: the full support-scam pattern plus sound gets the full-page warning even without full screen or a keyboard lock, and a scare page without a number (scare claim plus "do not close" or "fix this error") that plays sound gets a banner. A click on a page that showed scare words asks again 1.2 s later, because pages start their alarm on the first click.
+- **Fake support pages: Web Audio alarms are held (C7).** The page-world hook notes the Web Audio contexts that played (up to 8) and, while the full-page warning is shown, suspends them and turns `resume()` into a no-op; "continue" gives them back. The tab was already muted; this is a second layer.
+- **Shared design tokens.** The extension pages (popup, options, download prompt, first-run page) load a byte-identical copy of the suite's `design/safetycatch-tokens.css` (`src/pages/safetycatch-tokens.css`) before `pages.css`. Only values equal to a shared token use it: the light-scheme focus ring is now `var(--sc-focus)`. The other colours are the extension's own palette and were not moved, so nothing looks different (checked in the smoke test in light and dark). The in-page warning keeps its own colours in its closed shadow root. A test checks the copy against its recorded SHA-256 and, when the suite repository sits next to this one, against the suite file.
+
+### Checked
+
+- 382 unit tests (13 new in `test/audit-0.15.test.ts`; `test/basics.test.ts` and `test/design-0.12.test.ts` updated for the tenth switch and the tokens file), typecheck, knip, build for Chrome and Firefox (content.js 71.6 KB of 80; content-frame.js 32.2 KB of 36: the patterns are built on first use, so the frame script does not carry them).
+- Smoke test: 100 checks pass in Chrome 158, run group by group on the test PC (2 skipped as before: headless Chrome grants neither full screen nor the second window); new checks: hidden instructions hidden six ways, with a command, and two quiet cases; a password filled into a cross-origin framed look-alike form without focus; a support page that starts an alarm sound; the Web Audio alarm held and given back; the tokens in light and dark.
+
+### Not done
+
+- Firefox is still not run (no Firefox on the test PC); the build is produced as before. Chrome's own password autofill fires no event until the person interacts, so it is not covered by the C4 change. Hidden text inside pictures is not read.
+
 ## [0.14.1] - 2026-12-16
 
 ### Changed

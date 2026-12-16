@@ -15,7 +15,7 @@ The extension reads these settings from the browser's policy area (`chrome.stora
 |---|---|---|
 | `helper` | text, at most 60 characters | Someone to ask, shown on every full-page warning |
 | `strict` | true or false | `true`: no "continue anyway" on full-page warnings |
-| `modules` | object of true or false | Switch protections on or off and lock them: `pasteGuard`, `authFlow`, `lookalike`, `platformLure`, `aiPaste`, `downloads`, `supportScam`, `pushLure`, `codeRelay` |
+| `modules` | object of true or false | Switch protections on or off and lock them: `pasteGuard`, `authFlow`, `lookalike`, `platformLure`, `aiPaste`, `downloads`, `supportScam`, `pushLure`, `codeRelay`, `hiddenPrompt` (0.15.0) |
 
 A setting fixed by policy is shown greyed out on the options page with the note "Set through browser policy". Settings the policy leaves out stay the person's own. Removing the policy gives back the person's own choices: the extension never copies policy values into its stored settings.
 

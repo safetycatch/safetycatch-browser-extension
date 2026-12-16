@@ -29,9 +29,10 @@ import { hasInstructionHint, hasScareHint, isAuthUrlCandidate, findDeviceAddress
 import { looksLikeUserCode } from '../shared/user-code.ts';
 import { judgeDrawnWindow } from '../shared/drawn-window.ts';
 import { hasCodeRelayHint, isCodeField, type FieldInfo } from '../shared/code-relay.ts';
+import { findHiddenPrompt, mayHaveHiddenPrompt } from '../shared/hidden-prompt.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
 import { findSignInCodeLink, isLoopbackHost } from '../shared/signin-code.ts';
-import { LIMITS, type AuthReply, type ClipboardReply, type CodeRelayReply, type ContentRequest, type HandoutReply, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply, type CodePasteReply, type WindowReply } from '../shared/protocol.ts';
+import { LIMITS, type AuthReply, type ClipboardReply, type CodeRelayReply, type ContentRequest, type HandoutReply, type HiddenPromptReply, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply, type CodePasteReply, type WindowReply } from '../shared/protocol.ts';
 import { DEFAULT_AI_SITES, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { matchesSite } from '../shared/sites.ts';
 import { clip, displaySample } from '../shared/text.ts';
@@ -922,11 +923,15 @@ function checkLogin(): void {
       login.model = parseModel(reply.model);
       if (login.model) {
         login.ui = 'intercept';
-        if (isPassword(deepActive(doc)) && !login.acked) showLoginModal();
+        if ((isPassword(deepActive(doc)) || filled) && !login.acked) {
+          unfill(filled);
+          showLoginModal();
+        }
       }
     } else {
       login.ui = reply.ui === 'banner' ? 'banner' : 'none';
     }
+    filled = null;
   });
 }
 
@@ -941,6 +946,40 @@ function loginBlocks(e: Event): boolean {
   }
   showLoginModal();
   return true;
+}
+
+/** 0.15.0 (C4): a password box that was filled while the sign-in check was still running. */
+let filled: HTMLInputElement | null = null;
+
+/** Take a filled-in password back out of a box on a page judged to be a look-alike (best effort: the page may have read it already). */
+function unfill(field: HTMLInputElement | null): void {
+  try {
+    if (field && field.value !== '') field.value = '';
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 0.15.0 (C4): a password manager fills the sign-in form without putting the cursor in it, so no focus or typing
+ * event comes. Its `input` and `change` events are watched instead (they may be made by a script, such as the password
+ * manager's own, so untrusted ones count too: a page that fakes them only gets itself checked).
+ */
+function onFill(e: Event): void {
+  const field = eventField(e);
+  if (!alive || !isPassword(field) || ui.owns(e)) return;
+  if (login.state === 'idle' || (login.state === 'done' && login.href !== location.href)) {
+    filled = field;
+    checkLogin();
+    return;
+  }
+  if (login.state === 'checking') {
+    filled = field;
+    return;
+  }
+  if (login.ui !== 'intercept' || login.acked || !login.model) return;
+  unfill(field);
+  showLoginModal();
 }
 
 let scanTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1134,9 +1173,163 @@ function checkPush(): void {
   });
 }
 
+// ---------------------------------------------------------------- hidden instructions for AI assistants (top frame)
+
+let promptTries = 0;
+let promptShown: 'none' | 'banner' | 'page' = 'none';
+
+const NOT_DRAWN_TAGS = new Set(['script', 'style', 'noscript', 'template', 'textarea', 'select', 'option', 'title', 'svg']);
+
+/** Red, green, blue and alpha of a computed colour ("rgb(1, 2, 3)" or "rgba(1, 2, 3, 0.5)"); null for anything else. */
+function rgba(value: string): [number, number, number, number] | null {
+  const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(value);
+  if (!m) return null;
+  const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? Number.parseFloat(m[4]) / 100 : Number(m[4]);
+  return [Number(m[1]), Number(m[2]), Number(m[3]), a];
+}
+
+function luminance([r, g, b]: [number, number, number, number]): number {
+  const f = (v: number): number => {
+    const s = v / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+
+/** The colour drawn behind an element: the first solid background up the tree (white when none; null under a picture). */
+function backdrop(el: Element): [number, number, number, number] | null {
+  for (let node: Element | null = el, depth = 0; node && depth < 25; node = node.parentElement, depth++) {
+    const cs = getComputedStyle(node);
+    if (cs.backgroundImage !== 'none') return null;
+    const c = rgba(cs.backgroundColor);
+    if (c && c[3] >= 0.5) return c;
+  }
+  return [255, 255, 255, 1];
+}
+
+/**
+ * 0.15.0: is this element's text drawn where people cannot read it? `display: none`, `visibility: hidden`, see-through,
+ * a font under 3 px, a box of 1 px or less, clipped away by a parent of no size, pushed off the page, indented away,
+ * or written in (almost) the background colour. Text in a closed `<details>` is not hidden: people can open it.
+ */
+function notDrawn(el: Element): boolean {
+  if (el.closest('details:not([open])')) return false;
+  const he = el as HTMLElement & { checkVisibility?: (o: Record<string, boolean>) => boolean };
+  if (typeof he.checkVisibility === 'function' && !he.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return true;
+  const cs = getComputedStyle(el);
+  if (Number.parseFloat(cs.fontSize) < 3 || Number.parseFloat(cs.textIndent) < -999) return true;
+  const r = el.getBoundingClientRect();
+  if (r.width <= 1 || r.height <= 1) return true;
+  const right = Math.max(doc.documentElement.scrollWidth, w.innerWidth);
+  if (r.right + w.scrollX <= 0 || r.bottom + w.scrollY <= 0 || r.left + w.scrollX >= right) return true;
+  if (/inset\(\s*(?:50|100)%/.test(cs.clipPath) || /rect\(\s*0(?:px)?[\s,]+0(?:px)?[\s,]+0(?:px)?[\s,]+0(?:px)?\s*\)/.test(cs.clip)) return true;
+  for (let p = el.parentElement, depth = 0; p && depth < 6; p = p.parentElement, depth++) {
+    const ps = getComputedStyle(p);
+    if (ps.overflow === 'visible') continue;
+    const pr = p.getBoundingClientRect();
+    if (pr.width <= 1 || pr.height <= 1) return true;
+  }
+  const fg = rgba(cs.color);
+  if (!fg) return false;
+  if (fg[3] < 0.1) return true;
+  const bg = backdrop(el);
+  if (!bg) return false;
+  const [a, b] = [luminance(fg), luminance(bg)];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 1.25;
+}
+
+/**
+ * Text on the page that people cannot see, plus HTML comments: only looked for when the whole text (seen or not)
+ * speaks to an AI at all, which few pages do (4 of 4,394 honest pages in the engine's web-page set). Blocks are
+ * separated by a blank line; at most 2,000 text pieces and 20,000 characters.
+ */
+function hiddenText(): string {
+  const root = doc.documentElement;
+  if (!root) return '';
+  let comments = '';
+  const cw = doc.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  for (let node = cw.nextNode(), n = 0; node && n < 300 && comments.length < LIMITS.pageText; node = cw.nextNode(), n++) comments += `\n\n${node.nodeValue ?? ''}`;
+  const all = `${(doc.body?.textContent ?? '').slice(0, 400_000)}${comments}`.toLowerCase();
+  if (!mayHaveHiddenPrompt(all)) return '';
+  const out: string[] = comments === '' ? [] : [comments.trim()];
+  let size = comments.length;
+  const verdicts = new Map<Element, boolean>();
+  let last: Element | null = null;
+  const tw = doc.createTreeWalker(doc.body ?? root, NodeFilter.SHOW_TEXT);
+  for (let node = tw.nextNode(), n = 0; node && n < 2000 && size < LIMITS.pageText; node = tw.nextNode()) {
+    const text = node.nodeValue ?? '';
+    const el = node.parentElement;
+    if (!el || text.trim() === '' || NOT_DRAWN_TAGS.has(el.localName) || ui.isHost(el)) continue;
+    n++;
+    let hidden = verdicts.get(el);
+    if (hidden === undefined) {
+      hidden = notDrawn(el);
+      verdicts.set(el, hidden);
+    }
+    if (!hidden) {
+      last = null;
+      continue;
+    }
+    // Pieces of one hidden block stay together; a new hidden place starts a new block.
+    if (last && (el === last || el.parentElement === last.parentElement || last.contains(el) || el.contains(last))) out[out.length - 1] += ` ${text}`;
+    else out.push(text);
+    last = el;
+    size += text.length + 2;
+  }
+  return clip(out.join('\n\n'), LIMITS.pageText);
+}
+
+/** Does text hidden on the page tell AI assistants to run a command, pay, send the person's data or delete things? */
+function checkHiddenPrompt(): void {
+  if (!__TOP_FRAME__ || promptShown !== 'none' || promptTries >= 2 || !stillAlive()) return;
+  promptTries++;
+  let hidden = '';
+  try {
+    hidden = hiddenText();
+  } catch {
+    return;
+  }
+  if (hidden === '' || !findHiddenPrompt(hidden.toLowerCase())) return;
+  void ask<HiddenPromptReply>({ type: 'check-hidden-prompt', hidden }, PASSIVE_TIMEOUT_MS).then((reply) => {
+    const model = reply ? parseModel(reply.model) : null;
+    if (!reply || !model || reply.ui === 'none' || promptShown !== 'none') return;
+    promptShown = reply.ui;
+    if (reply.ui === 'banner') {
+      ui.banner(model);
+      return;
+    }
+    ui.modal(model, (id, h) => {
+      if (id === 'leave') {
+        leave();
+      } else if (id === 'continue') {
+        h.close();
+        tell({ type: 'ack', scope: 'prompt' });
+        report('hiddenPrompt', 'proceeded', model);
+      }
+    });
+  });
+}
+
 // ---------------------------------------------------------------- fake support alerts (top frame)
 
 let supportTries = 0;
+/** 0.15.0: the page's text had scare words, so a click (which lets a page start its alarm sound) asks again: the service worker now also knows whether the tab plays sound. */
+let scareSeen = false;
+let lastScareClick = 0;
+/** Set for the check made after such a click: a page that already shows the banner is asked about again. */
+let soundRecheck = false;
+
+function scareClick(): void {
+  if (!__TOP_FRAME__ || !scareSeen || supportShown === 'interstitial') return;
+  const now = Date.now();
+  if (now - lastScareClick < 4000) return;
+  lastScareClick = now;
+  // The browser marks the tab as playing sound a moment after the sound starts.
+  setTimeout(() => {
+    soundRecheck = true;
+    checkSupport();
+  }, 1200);
+}
 let supportShown: 'none' | 'banner' | 'interstitial' = 'none';
 
 /** The page asked to lock the keyboard (so that Esc no longer leaves full screen) and has not been stopped yet. */
@@ -1187,9 +1380,12 @@ function release(): void {
 function checkSupport(): void {
   if (!__TOP_FRAME__ || supportShown === 'interstitial' || supportTries >= 6 || !stillAlive()) return;
   const trapped = isTrapped();
-  if (supportShown === 'banner' && !trapped) return;
+  const again = soundRecheck;
+  soundRecheck = false;
+  if (supportShown === 'banner' && !trapped && !again) return;
   const text = pageText(LIMITS.pageText);
   if (!hasScareHint(text, trapped)) return;
+  scareSeen = true;
   supportTries++;
   const request: ContentRequest = trapped && !screenTrapped() ? { type: 'check-support', pageText: text, trapped, keys: true } : { type: 'check-support', pageText: text, trapped };
   void ask<SupportReply>(request, PASSIVE_TIMEOUT_MS).then((reply) => {
@@ -1199,12 +1395,14 @@ function checkSupport(): void {
       supportShown = 'interstitial';
       release();
       tell({ type: 'mute', on: true });
+      channel?.quiet(true);
       ui.modal(model, (id, h) => {
         if (id === 'leave') {
           leave();
         } else if (id === 'continue') {
           h.close();
           tell({ type: 'mute', on: false });
+          channel?.quiet(false);
           tell({ type: 'ack', scope: 'support' });
           report('supportScam', 'proceeded', model);
         }
@@ -1333,6 +1531,7 @@ function onTrusted(e: Event): void {
   else if (e.type === 'pointerdown') {
     poke();
     scheduleWindowScan();
+    scareClick();
   }
   else {
     if (e.type === 'focusin') codeFieldFocused(e);
@@ -1366,6 +1565,8 @@ function attach(): void {
   }
   // 0.14.0: a sign-in form inside a sub-frame is checked when its password box gets focus (no scanning in frames).
   if (!__TOP_FRAME__) for (const type of ['focusin', 'beforeinput']) w.addEventListener(type, onFrameField, true);
+  // 0.15.0 (C4): forms filled by a password manager without focus, in frames and in the top frame.
+  for (const type of ['input', 'change']) w.addEventListener(type, onFill, true);
   if (__TOP_FRAME__) {
     for (const type of ['focusin', 'beforeinput', 'drop']) w.addEventListener(type, onTrusted, true);
     w.addEventListener('hashchange', checkAuth, true);
@@ -1397,6 +1598,7 @@ if (__TOP_FRAME__) {
     }
     for (const delay of [900, 4000, 10_000]) setTimeout(checkLure, delay);
     for (const delay of [1500, 6000]) setTimeout(checkSupport, delay);
+    for (const delay of [2500, 9000]) setTimeout(checkHiddenPrompt, delay);
     scheduleCodeCheck(1800);
     // A page that takes over the screen or the pointer is checked at that moment.
     for (const type of ['fullscreenchange', 'pointerlockchange']) doc.addEventListener(type, checkSupport, true);

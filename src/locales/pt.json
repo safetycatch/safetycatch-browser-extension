@@ -258,5 +258,16 @@
   "welcome_helper_body": "Escreva o nome de alguém de confiança, por exemplo um familiar. Os avisos de página inteira vão sugerir perguntar-lhe antes de continuar. O nome fica neste computador.",
   "welcome_more": "Mais definições de segurança familiar",
   "welcome_done": "Concluído",
-  "window_maybe_title": "Esta caixa de login pode ser falsa"
+  "window_maybe_title": "Esta caixa de login pode ser falsa",
+  "mod_hiddenPrompt": "Instruções ocultas para assistentes de IA",
+  "mod_hiddenPrompt_desc": "Avisa quando uma página esconde um texto que você não vê e que manda assistentes ou navegadores de IA executar comandos, pagar, enviar seus dados ou apagar coisas.",
+  "hp_title": "Esta página esconde instruções para assistentes de IA",
+  "hp_lead_command": "Um texto que você não vê nesta página manda os assistentes de IA executarem um comando no seu computador.",
+  "hp_lead_pay": "Um texto que você não vê nesta página manda os assistentes de IA enviarem dinheiro ou criptomoedas, ou aprovarem um pagamento.",
+  "hp_lead_data": "Um texto que você não vê nesta página manda os assistentes de IA enviarem suas senhas, códigos ou dados pessoais.",
+  "hp_lead_delete": "Um texto que você não vê nesta página manda os assistentes de IA apagarem seus arquivos, mensagens ou dados.",
+  "hp_lead_command_people": "O texto oculto também traz um comando que pode prejudicar seu computador. Não copie nem execute nada desta página.",
+  "hp_do_assistant": "Se você usa um assistente de IA ou um navegador com IA, não peça para ele ler, resumir ou agir nesta página.",
+  "hp_do_check": "Se um assistente já trabalhou nesta página, confira o que ele fez: mensagens enviadas, pagamentos, downloads e configurações alteradas.",
+  "hp_continue": "Ficar nesta página"
 }

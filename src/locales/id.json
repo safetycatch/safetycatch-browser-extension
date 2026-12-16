@@ -258,5 +258,16 @@
   "welcome_helper_body": "Tulis nama orang yang Anda percaya, misalnya anggota keluarga. Peringatan satu halaman penuh akan menyarankan Anda bertanya kepadanya sebelum lanjut. Nama itu tetap di komputer ini.",
   "welcome_more": "Pengaturan keamanan keluarga lainnya",
   "welcome_done": "Selesai",
-  "window_maybe_title": "Kotak masuk ini mungkin palsu"
+  "window_maybe_title": "Kotak masuk ini mungkin palsu",
+  "mod_hiddenPrompt": "Instruksi tersembunyi untuk asisten AI",
+  "mod_hiddenPrompt_desc": "Memperingatkan saat halaman menyembunyikan teks yang tidak terlihat oleh Anda dan menyuruh asisten atau browser AI menjalankan perintah, membayar, mengirim data Anda, atau menghapus sesuatu.",
+  "hp_title": "Halaman ini menyembunyikan instruksi untuk asisten AI",
+  "hp_lead_command": "Teks yang tidak terlihat di halaman ini menyuruh asisten AI menjalankan perintah di komputer Anda.",
+  "hp_lead_pay": "Teks yang tidak terlihat di halaman ini menyuruh asisten AI mengirim uang atau kripto, atau menyetujui pembayaran.",
+  "hp_lead_data": "Teks yang tidak terlihat di halaman ini menyuruh asisten AI mengirim kata sandi, kode, atau data pribadi Anda.",
+  "hp_lead_delete": "Teks yang tidak terlihat di halaman ini menyuruh asisten AI menghapus file, pesan, atau data Anda.",
+  "hp_lead_command_people": "Teks tersembunyi itu juga berisi perintah yang dapat merusak komputer Anda. Jangan menyalin atau menjalankan apa pun dari halaman ini.",
+  "hp_do_assistant": "Jika Anda memakai asisten AI atau browser AI, jangan minta ia membaca, meringkas, atau bertindak di halaman ini.",
+  "hp_do_check": "Jika asisten sudah bekerja di halaman ini, periksa apa yang dilakukannya: pesan terkirim, pembayaran, unduhan, dan pengaturan yang diubah.",
+  "hp_continue": "Tetap di halaman ini"
 }

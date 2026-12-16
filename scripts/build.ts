@@ -67,7 +67,7 @@ async function buildTarget(target: Target): Promise<Array<[string, number]>> {
   mkdirSync(maps, { recursive: true });
   for (const file of readdirSync(out)) if (file.endsWith('.map')) renameSync(join(out, file), join(maps, file));
 
-  for (const file of ['popup.html', 'options.html', 'download.html', 'welcome.html', 'pages.css']) cpSync(join(root, 'src', 'pages', file), join(out, file));
+  for (const file of ['popup.html', 'options.html', 'download.html', 'welcome.html', 'safetycatch-tokens.css', 'pages.css']) cpSync(join(root, 'src', 'pages', file), join(out, file));
   for (const { folder, locale } of localeFolders()) {
     mkdirSync(join(out, '_locales', folder), { recursive: true });
     writeFileSync(join(out, '_locales', folder, 'messages.json'), `${JSON.stringify(messagesJson(locale), null, 1)}\n`);

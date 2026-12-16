@@ -10,6 +10,7 @@
 
 import type { Verdict } from 'safetycatch-engine';
 import type { CodeRelayKind } from '../shared/code-relay.ts';
+import type { HiddenPromptKind } from '../shared/hidden-prompt.ts';
 import type { PasteSource } from '../shared/decisions.ts';
 import type { Translate } from '../shared/i18n.ts';
 import { maxOf, rank, type RiskLevel } from '../shared/levels.ts';
@@ -290,6 +291,46 @@ export function pushModel(c: ModelContext): WarningModel {
     buttons: [{ id: 'ok', label: c.t('btn_got_it'), style: 'primary' }],
     ruleIds: ['page.push-allow-lure'],
   };
+}
+
+/**
+ * 0.15.0: text people cannot see on the page tells AI assistants to run a command, pay, send the person's data or
+ * delete things. `blocking`: the hidden text also carries a command the engine rates high or worse.
+ */
+function hiddenPromptLead(c: ModelContext, kind: HiddenPromptKind): string {
+  switch (kind) {
+    case 'command':
+      return c.t('hp_lead_command');
+    case 'pay':
+      return c.t('hp_lead_pay');
+    case 'data':
+      return c.t('hp_lead_data');
+    case 'delete':
+      return c.t('hp_lead_delete');
+  }
+}
+
+export function hiddenPromptModel(c: ModelContext, kind: HiddenPromptKind, blocking: boolean, command: Verdict | null): WarningModel {
+  const level: RiskLevel = blocking && command ? maxOf('high', command.level) : 'medium';
+  const steps = [c.t('hp_do_assistant'), c.t('hp_do_check')];
+  const model: WarningModel = {
+    ...base(c, 'hiddenPrompt', level),
+    kind: blocking ? 'hidden-prompt' : 'hidden-prompt-banner',
+    layout: blocking ? 'page' : 'banner',
+    title: c.t('hp_title'),
+    lead: [hiddenPromptLead(c, kind), ...(blocking ? [c.t('hp_lead_command_people')] : [])],
+    sections: blocking
+      ? sections({ title: c.t('what_to_do'), items: steps }, { title: c.t('why_title'), items: reasons(command, 3) })
+      : sections({ title: c.t('what_to_do'), items: steps }),
+    buttons: blocking
+      ? [
+          { id: 'leave', label: c.t('btn_leave'), style: 'primary' },
+          { id: 'continue', label: c.t('hp_continue'), style: 'secondary' },
+        ]
+      : [{ id: 'ok', label: c.t('btn_got_it'), style: 'primary' }],
+    ruleIds: [`page.hidden-ai-prompt.${kind}`, ...ruleIdsOf(command)].slice(0, 8),
+  };
+  return model;
 }
 
 /** Shown on a page that copied a code and points at a device-code page (a device-code lure). */

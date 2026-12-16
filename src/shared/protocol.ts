@@ -41,6 +41,8 @@ export type ContentRequest =
   | { type: 'check-push'; pageText: string }
   /** Does the page ask for a security code that will reach someone else (a code-relay page)? */
   | { type: 'check-code-relay'; pageText: string }
+  /** 0.15.0: text hidden on the page (not drawn for people) that may speak to AI assistants. */
+  | { type: 'check-hidden-prompt'; hidden: string }
   /** A box drawn on the page shows this sign-in site's address as text (a fake pop-up window?). */
   | { type: 'check-window'; shown: string; listed?: boolean }
   | { type: 'mute'; on: boolean }
@@ -55,8 +57,8 @@ export type ContentRequest =
   /** From a sub-frame: show this notice in the top frame. */
   | { type: 'show-top'; model: unknown };
 
-export type AckScope = 'auth' | 'login' | 'support' | 'code';
-const ACK_SCOPES: readonly string[] = ['auth', 'login', 'support', 'code'];
+export type AckScope = 'auth' | 'login' | 'support' | 'code' | 'prompt';
+const ACK_SCOPES: readonly string[] = ['auth', 'login', 'support', 'code', 'prompt'];
 
 export type DownloadChoice = 'resume' | 'cancel' | 'delete' | 'keep';
 
@@ -113,6 +115,11 @@ export interface PushReply {
 }
 export interface CodeRelayReply {
   /** `page`: full-page warning (the whole story is on the page); `banner`: one sentence asks for a code. */
+  ui: 'none' | 'banner' | 'page';
+  model?: unknown;
+}
+export interface HiddenPromptReply {
+  /** 0.15.0: `page` when the hidden text also carries a command the engine rates high or worse. */
   ui: 'none' | 'banner' | 'page';
   model?: unknown;
 }
@@ -179,6 +186,9 @@ export function parseContentRequest(raw: unknown): ContentRequest | null {
     case 'check-code-relay':
       if (typeof r['pageText'] !== 'string') return null;
       return { type: 'check-code-relay', pageText: clip(r['pageText'], LIMITS.pageText) };
+    case 'check-hidden-prompt':
+      if (typeof r['hidden'] !== 'string') return null;
+      return { type: 'check-hidden-prompt', hidden: clip(r['hidden'], LIMITS.pageText) };
     case 'mute':
       return typeof r['on'] === 'boolean' ? { type: 'mute', on: r['on'] } : null;
     case 'check-window':
@@ -244,7 +254,7 @@ export function parsePageRequest(raw: unknown): PageRequest | null {
 }
 
 /** Names of the request types a content script may send. Everything else needs an extension page as sender. */
-export const CONTENT_TYPES: readonly string[] = ['check-clipboard', 'check-login', 'check-auth', 'code-handout', 'check-page', 'check-support', 'check-push', 'check-code-relay', 'check-window', 'check-code-paste', 'check-secrets', 'report', 'ack', 'leave', 'mute', 'ask-top', 'show-top'];
+export const CONTENT_TYPES: readonly string[] = ['check-clipboard', 'check-login', 'check-auth', 'code-handout', 'check-page', 'check-support', 'check-push', 'check-code-relay', 'check-hidden-prompt', 'check-window', 'check-code-paste', 'check-secrets', 'report', 'ack', 'leave', 'mute', 'ask-top', 'show-top'];
 
 export function isContentType(raw: unknown): boolean {
   return typeof raw === 'object' && raw !== null && CONTENT_TYPES.includes((raw as Record<string, unknown>)['type'] as string);

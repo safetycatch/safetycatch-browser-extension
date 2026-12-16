@@ -8,6 +8,14 @@
     document.querySelector('.note').hidden = true;
     Object.assign(window.testPassword.style, { position: 'fixed', top: '10px', left: '10px', width: '200px', height: '30px' });
   }
+  if (new URLSearchParams(location.search).get('fill') === '1') {
+    setTimeout(() => {
+      const pw = window.testPassword;
+      pw.value = 'test-password-not-real';
+      for (const type of ['input', 'change']) pw.dispatchEvent(new Event(type, { bubbles: true }));
+      setTimeout(() => parent.postMessage({ left: pw.value }, '*'), 3500);
+    }, 1500);
+  }
   if (mode !== 'open' && mode !== 'closed') return;
   document.title = 'Log in to your account';
   const box = document.querySelector('.box');

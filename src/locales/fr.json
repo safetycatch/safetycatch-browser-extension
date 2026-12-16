@@ -258,5 +258,16 @@
   "welcome_helper_body": "Écrivez le nom d'une personne de confiance, par exemple un proche. Les alertes en pleine page vous proposeront de lui demander avant de continuer. Le nom reste sur cet ordinateur.",
   "welcome_more": "Plus de réglages de sécurité familiale",
   "welcome_done": "Terminé",
-  "window_maybe_title": "Cette fenêtre de connexion est peut-être fausse"
+  "window_maybe_title": "Cette fenêtre de connexion est peut-être fausse",
+  "mod_hiddenPrompt": "Instructions cachées pour les assistants IA",
+  "mod_hiddenPrompt_desc": "Prévient quand une page cache un texte invisible pour vous qui demande aux assistants ou navigateurs IA d’exécuter des commandes, de payer, d’envoyer vos données ou de supprimer des choses.",
+  "hp_title": "Cette page cache des instructions pour les assistants IA",
+  "hp_lead_command": "Un texte invisible sur cette page demande aux assistants IA d’exécuter une commande sur votre ordinateur.",
+  "hp_lead_pay": "Un texte invisible sur cette page demande aux assistants IA d’envoyer de l’argent ou des cryptomonnaies, ou d’approuver un paiement.",
+  "hp_lead_data": "Un texte invisible sur cette page demande aux assistants IA d’envoyer vos mots de passe, codes ou données personnelles.",
+  "hp_lead_delete": "Un texte invisible sur cette page demande aux assistants IA de supprimer vos fichiers, messages ou données.",
+  "hp_lead_command_people": "Le texte caché contient aussi une commande qui peut nuire à votre ordinateur. Ne copiez et n’exécutez rien de cette page.",
+  "hp_do_assistant": "Si vous utilisez un assistant IA ou un navigateur IA, ne lui demandez pas de lire, résumer ou agir sur cette page.",
+  "hp_do_check": "Si un assistant a déjà travaillé sur cette page, vérifiez ce qu’il a fait : messages envoyés, paiements, téléchargements et réglages modifiés.",
+  "hp_continue": "Rester sur cette page"
 }

@@ -1,0 +1,132 @@
+/* SafetyCatch shared design tokens. Copyright 2026 The SafetyCatch Authors. Apache-2.0.
+ *
+ * One file for every SafetyCatch app and the website. Apps copy it at build
+ * time (see design/README.md) and map their own names onto these variables.
+ * Values come from the shipped apps: scam checker 0.6.1 (text, surfaces,
+ * severity badges, --sc-border-strong), photo privacy 0.5.1 (severity edges in
+ * dark mode) and extension 0.12.0 (focus ring).
+ *
+ * Every colour pair a reader depends on is declared below with "@pair".
+ * design/check-contrast.ts reads this file and checks each pair in the light
+ * and the dark scheme: "text" pairs need 4.5:1, "ui" pairs (borders, focus
+ * rings, severity edges, button fills against the page) need 3:1
+ * (WCAG 2.2, 1.4.3 and 1.4.11).
+ *
+ * @pair text --sc-ink on --sc-surface
+ * @pair text --sc-ink on --sc-bg
+ * @pair text --sc-ink-2 on --sc-surface
+ * @pair text --sc-ink-2 on --sc-bg
+ * @pair text --sc-ink-3 on --sc-surface
+ * @pair text --sc-ink-3 on --sc-bg
+ * @pair text --sc-link on --sc-surface
+ * @pair text --sc-link on --sc-bg
+ * @pair text --sc-on-brand on --sc-brand
+ * @pair text --sc-on-danger on --sc-danger
+ * @pair text --sc-safe-fg on --sc-safe-bg
+ * @pair text --sc-low-fg on --sc-low-bg
+ * @pair text --sc-medium-fg on --sc-medium-bg
+ * @pair text --sc-high-fg on --sc-high-bg
+ * @pair text --sc-critical-fg on --sc-critical-bg
+ * @pair text --sc-unknown-fg on --sc-unknown-bg
+ * @pair ui --sc-border-strong on --sc-surface
+ * @pair ui --sc-border-strong on --sc-bg
+ * @pair ui --sc-focus on --sc-surface
+ * @pair ui --sc-focus on --sc-bg
+ * @pair ui --sc-brand on --sc-surface
+ * @pair ui --sc-brand on --sc-bg
+ * @pair ui --sc-sev-safe-line on --sc-surface
+ * @pair ui --sc-sev-low-line on --sc-surface
+ * @pair ui --sc-sev-medium-line on --sc-surface
+ * @pair ui --sc-sev-high-line on --sc-surface
+ * @pair ui --sc-sev-critical-line on --sc-surface
+ * @pair ui --sc-sev-safe-line on --sc-bg
+ * @pair ui --sc-sev-low-line on --sc-bg
+ * @pair ui --sc-sev-medium-line on --sc-bg
+ * @pair ui --sc-sev-high-line on --sc-bg
+ * @pair ui --sc-sev-critical-line on --sc-bg
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* page and text */
+  --sc-bg: #f6f7f8;
+  --sc-surface: #ffffff;
+  --sc-ink: #14181c;
+  --sc-ink-2: #47525d;
+  --sc-ink-3: #59606d;
+  --sc-link: #0b5d5b;
+  /* --sc-border is for dividers only; anything a person must find (a text box,
+     a quiet button) uses --sc-border-strong */
+  --sc-border: #c3ccd4;
+  --sc-border-strong: #6b7782;
+  --sc-focus: #0b57d0;
+
+  /* brand and the one strong action colour */
+  --sc-brand: #0b5d5b;
+  --sc-on-brand: #ffffff;
+  --sc-danger: #9b111e;
+  --sc-on-danger: #ffffff;
+
+  /* severity badges: text on its own tint */
+  --sc-safe-fg: #0b5f29;
+  --sc-safe-bg: #e3f3e8;
+  --sc-low-fg: #0b4a82;
+  --sc-low-bg: #e2eefb;
+  --sc-medium-fg: #6f4300;
+  --sc-medium-bg: #fdefd3;
+  --sc-high-fg: #992a00;
+  --sc-high-bg: #fde6dc;
+  --sc-critical-fg: #ffffff;
+  --sc-critical-bg: #9b111e;
+  --sc-unknown-fg: #333c45;
+  --sc-unknown-bg: #e6e9ed;
+
+  /* severity edges: the coloured bar beside a finding */
+  --sc-sev-safe-line: #1e7b34;
+  --sc-sev-low-line: #2f5f8a;
+  --sc-sev-medium-line: #8a5a00;
+  --sc-sev-high-line: #b3261e;
+  --sc-sev-critical-line: #6b0f1a;
+
+  --sc-radius: 14px;
+  --sc-target: 44px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sc-bg: #0f1317;
+    --sc-surface: #1a2027;
+    --sc-ink: #eef1f4;
+    --sc-ink-2: #b6c0ca;
+    --sc-ink-3: #9aa5b1;
+    --sc-link: #62cdc7;
+    --sc-border: #3b4651;
+    --sc-border-strong: #7d8a96;
+    --sc-focus: #8ab4f8;
+
+    --sc-brand: #62cdc7;
+    --sc-on-brand: #04201f;
+    --sc-danger: #ffb4ab;
+    --sc-on-danger: #3b0a0d;
+
+    --sc-safe-fg: #93dfaa;
+    --sc-safe-bg: #11301c;
+    --sc-low-fg: #a3cdf7;
+    --sc-low-bg: #11273b;
+    --sc-medium-fg: #f6c86f;
+    --sc-medium-bg: #3a2a07;
+    --sc-high-fg: #ffb59e;
+    --sc-high-bg: #41190a;
+    --sc-critical-fg: #ffffff;
+    --sc-critical-bg: #9b111e;
+    --sc-unknown-fg: #cbd3db;
+    --sc-unknown-bg: #29313a;
+
+    --sc-sev-safe-line: #93dfaa;
+    --sc-sev-low-line: #a3cdf7;
+    --sc-sev-medium-line: #f6c86f;
+    --sc-sev-high-line: #ff8a80;
+    --sc-sev-critical-line: #ffb4ab;
+  }
+}

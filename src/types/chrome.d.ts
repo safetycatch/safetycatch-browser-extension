@@ -17,7 +17,7 @@ declare namespace chrome {
       url?: string;
       origin?: string;
       frameId?: number;
-      tab?: { id?: number; url?: string; windowId?: number };
+      tab?: { id?: number; url?: string; windowId?: number; audible?: boolean };
     }
     const id: string | undefined;
     function getURL(path: string): string;
@@ -57,6 +57,8 @@ declare namespace chrome {
       windowId?: number;
       active?: boolean;
       mutedInfo?: { muted: boolean };
+      /** The tab is playing sound (or did within the last few seconds). */
+      audible?: boolean;
     }
     function query(info: { active?: boolean; currentWindow?: boolean; lastFocusedWindow?: boolean }): Promise<Tab[]>;
     function sendMessage(tabId: number, message: unknown, options?: { frameId?: number }): Promise<unknown>;

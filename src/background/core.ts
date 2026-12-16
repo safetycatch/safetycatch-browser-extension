@@ -14,7 +14,7 @@
 import type { SecretsVerdict, Verdict } from 'safetycatch-engine';
 import { addTrust, findTrust, normalizePattern, removeTrust, TRUST_DURATIONS, type TrustEntry } from '../shared/allowlist.ts';
 import { codeRelayOf, hasCodeRelayHint } from '../shared/code-relay.ts';
-import { asAuthFlow, decideAiPaste, decideAuth, decideCodeRelay, decideDownload, decideLogin, decideLure, decidePaste, decideSupportScam } from '../shared/decisions.ts';
+import { asAuthFlow, decideAiPaste, decideAuth, decideCodeRelay, decideDownload, decideHiddenPrompt, decideLogin, decideLure, decidePaste, decideSupportScam } from '../shared/decisions.ts';
 import { downloadName, opsForChoice, sanitizePending, type DownloadOp, type PendingDownload } from '../shared/downloads.ts';
 import { addEntry, HISTORY_KEY, makeEntry, sanitizeHistory, type HistoryAction, type HistoryEntry } from '../shared/history.ts';
 import { localeDir, localeFolder, makeTranslate, parseMessages, pickLocale, type Catalog, type Translate, type UiLocale } from '../shared/i18n.ts';
@@ -25,9 +25,10 @@ import * as nav from '../shared/navchain.ts';
 import { isPlatformHint } from '../shared/platform-hints.ts';
 import { isDeviceUrlCandidate, looksRunnable } from '../shared/prefilter.ts';
 import { fakeWindowHost } from '../shared/drawn-window.ts';
+import { findHiddenPrompt } from '../shared/hidden-prompt.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
 import { findSignInCodeLink, hasLoopbackRedirect, isLoopbackHost } from '../shared/signin-code.ts';
-import type { AckScope, AskPush, AuthReply, ClipboardReply, CodeRelayReply, ContentRequest, HandoutReply, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply, WindowReply, CodePasteReply } from '../shared/protocol.ts';
+import type { AckScope, AskPush, AuthReply, ClipboardReply, CodeRelayReply, ContentRequest, HandoutReply, HiddenPromptReply, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply, WindowReply, CodePasteReply } from '../shared/protocol.ts';
 import { applyManaged, importSettings, keepLocked, parseManaged, sanitizeHelper, sanitizeSettings, SETTINGS_KEY, type ManagedPolicy, type Settings } from '../shared/settings.ts';
 import { hostOf, isHttpUrl, originPath } from '../shared/sites.ts';
 import { addHandout, recentHandouts, sanitizeHandouts } from '../shared/user-code.ts';
@@ -87,6 +88,8 @@ export interface Sender {
   tabUrl: string;
   /** 0.14.0: address of the frame that asked (the same as `tabUrl` for the top frame). */
   frameUrl?: string;
+  /** 0.15.0: the browser reports the tab as playing sound (an extra input for fake support pages, never enough alone). */
+  audible?: boolean;
 }
 
 export interface DownloadItemLike {
@@ -534,7 +537,7 @@ export function createCore(deps: CoreDeps) {
     const isSupportScam = page.findings.some((f) => f.ruleId === 'page.combo.support-scam');
     const has = (id: string): boolean => page.findings.some((f) => f.ruleId === id);
     const scareWithoutNumber = has('page.scare-alert') && (has('page.dont-close') || has('page.fix-error'));
-    let ui = decideSupportScam(levelOf(page), isSupportScam, req.trapped, scareWithoutNumber);
+    let ui = decideSupportScam(levelOf(page), isSupportScam, req.trapped, scareWithoutNumber, sender.audible === true);
     if (ui === 'none') return { ui };
     if (ui === 'interstitial' && (await isAcked(ackKey(sender, 'support')))) ui = 'banner';
     const c = await context();
@@ -553,6 +556,28 @@ export function createCore(deps: CoreDeps) {
     const model = models.pushModel(c);
     void record(url, 'pushLure', model.level, model.ruleIds, 'warned');
     return { ui: 'banner', model };
+  }
+
+  /**
+   * 0.15.0: text hidden on the page that speaks to AI assistants and asks for a harmful action. The content script
+   * only sends text it measured as hidden; the text is checked again here because the page world is not trusted.
+   */
+  async function checkHiddenPrompt(req: Extract<ContentRequest, { type: 'check-hidden-prompt' }>, sender: Sender): Promise<HiddenPromptReply> {
+    const settings = await getSettings();
+    const url = sender.tabUrl;
+    if (!settings.modules.hiddenPrompt || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, 'hiddenPrompt', url)) return { ui: 'none' };
+    const lower = req.hidden.toLowerCase();
+    const hit = findHiddenPrompt(lower);
+    if (!hit) return { ui: 'none' };
+    // Lower-casing keeps the length for nearly all text; if it did not, the lower-case passage is checked.
+    const source = lower.length === req.hidden.length ? req.hidden : lower;
+    const command = hit.kind === 'command' ? safe(() => engine.analyzeCommand(source.slice(hit.start, hit.end))) : null;
+    let ui = decideHiddenPrompt(command ? levelOf(command) : null);
+    if (ui === 'page' && (await isAcked(ackKey(sender, 'prompt')))) ui = 'banner';
+    const c = await context();
+    const model = models.hiddenPromptModel(c, hit.kind, ui === 'page', command);
+    void record(url, 'hiddenPrompt', model.level, model.ruleIds, 'warned');
+    return { ui, model };
   }
 
   async function checkCodeRelay(req: Extract<ContentRequest, { type: 'check-code-relay' }>, sender: Sender): Promise<CodeRelayReply> {
@@ -642,6 +667,8 @@ export function createCore(deps: CoreDeps) {
         return checkPush(req, sender);
       case 'check-code-relay':
         return checkCodeRelay(req, sender);
+      case 'check-hidden-prompt':
+        return checkHiddenPrompt(req, sender);
       case 'check-window':
         return checkWindow(req, sender);
       case 'check-code-paste':

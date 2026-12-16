@@ -54,11 +54,16 @@ export function decodeUp(detail: unknown): UpMessage | null {
   return { kind: kind as UpKind, id: Number(idText), text: detail.slice(b + 1) };
 }
 
-/** Answers and control messages to the page world. */
-export type DownMessage = { id: number; allow: boolean } | { control: 'verify' | 'passive' };
+/**
+ * Answers and control messages to the page world. 0.15.0: `quiet` / `loud` suspend and give back the page's Web
+ * Audio while a full-page warning about a fake support page is shown (alarm loops made with the Web Audio API).
+ */
+export type DownMessage = { id: number; allow: boolean } | { control: 'verify' | 'passive' | 'quiet' | 'loud' };
+
+const CONTROL_CODES = { verify: 'v', passive: 'p', quiet: 'q', loud: 'Q' } as const;
 
 export function encodeDown(msg: DownMessage): string {
-  if ('control' in msg) return msg.control === 'verify' ? 'v' : 'p';
+  if ('control' in msg) return CONTROL_CODES[msg.control];
   return `${msg.id}\n${msg.allow ? 'a' : 'b'}`;
 }
 
@@ -66,6 +71,8 @@ export function decodeDown(detail: unknown): DownMessage | null {
   if (typeof detail !== 'string') return null;
   if (detail === 'v') return { control: 'verify' };
   if (detail === 'p') return { control: 'passive' };
+  if (detail === 'q') return { control: 'quiet' };
+  if (detail === 'Q') return { control: 'loud' };
   const a = detail.indexOf('\n');
   if (a < 1) return null;
   const idText = detail.slice(0, a);

@@ -71,6 +71,12 @@ export function installHooks(w: Any): void {
   const typesOf = itemProto && getDesc(itemProto, 'types')?.get;
   const getType = itemProto && itemProto.getType;
   const blobText = w.Blob && w.Blob.prototype.text;
+  const audioNodeProto = w.AudioNode && w.AudioNode.prototype;
+  const audioCtxProto = w.AudioContext && w.AudioContext.prototype;
+  const contextOf = audioNodeProto && getDesc(audioNodeProto, 'context')?.get;
+  const stateOf = w.BaseAudioContext && getDesc(w.BaseAudioContext.prototype, 'state')?.get;
+  const ctxSuspend = audioCtxProto && audioCtxProto.suspend;
+  const ctxResume = audioCtxProto && audioCtxProto.resume;
   const NotificationCtor = w.Notification;
   const permissionOf = NotificationCtor && getDesc(NotificationCtor, 'permission')?.get;
 
@@ -133,6 +139,64 @@ export function installHooks(w: Any): void {
     }
   };
 
+  /**
+   * 0.15.0: Web Audio contexts that played something on this page (seen when a node is connected), at most 8, and
+   * the ones we suspended. A fake support page's alarm loop is often made with the Web Audio API, which the
+   * content script cannot reach; while its full-page warning shows they are suspended and kept from resuming.
+   */
+  const heard: Any[] = [];
+  const hushed: Any[] = [];
+  let quiet = false;
+  const has = (list: Any[], item: Any): boolean => {
+    for (let i = 0; i < list.length; i++) if (list[i] === item) return true;
+    return false;
+  };
+  const hush = (on: boolean): void => {
+    quiet = on;
+    if (!ctxSuspend || !ctxResume || !stateOf) return;
+    if (on) {
+      for (let i = 0; i < heard.length; i++) {
+        try {
+          if (apply(stateOf, heard[i], []) !== 'running') continue;
+          apply(ctxSuspend, heard[i], []);
+          if (!has(hushed, heard[i])) defineProperty(hushed, hushed.length, dataDesc(heard[i], true, true, true));
+        } catch {
+          // a closed context
+        }
+      }
+      return;
+    }
+    for (let i = 0; i < hushed.length; i++) {
+      try {
+        apply(ctxResume, hushed[i], []);
+      } catch {
+        // closed meanwhile
+      }
+    }
+    hushed.length = 0;
+  };
+  const makeConnect = (orig: Any): Any =>
+    ({
+      connect(this: Any): Any {
+        if (heard.length < 8 && contextOf) {
+          try {
+            const ctx = apply(contextOf, this, []);
+            if (ctx && !has(heard, ctx)) defineProperty(heard, heard.length, dataDesc(ctx, true, true, true));
+          } catch {
+            // not an audio node: the browser's own function throws below
+          }
+        }
+        return apply(orig, this, arguments as Any);
+      },
+    }).connect;
+  const makeResume = (orig: Any): Any =>
+    ({
+      resume(this: Any): Any {
+        if (quiet) return apply(promiseResolve, PromiseCtor, []);
+        return apply(orig, this, arguments as Any);
+      },
+    }).resume;
+
   const goPassive = (): void => {
     passive = true;
     for (const id in pending) {
@@ -148,6 +212,8 @@ export function installHooks(w: Any): void {
     if (typeof d !== 'string') return;
     if (d === 'v') return verify();
     if (d === 'p') return goPassive();
+    if (d === 'q') return hush(true);
+    if (d === 'Q') return hush(false);
     const cut = apply(indexOf, d, ['\n']) as number;
     if (cut < 1) return;
     const settle = pending[+(apply(slice, d, [0, cut]) as string)];
@@ -597,6 +663,8 @@ export function installHooks(w: Any): void {
     hookFrameClass(r.HTMLEmbedElement);
     hook(r.Keyboard && r.Keyboard.prototype, 'lock', makeLock, own);
     hook(r, 'open', makeOpen, own);
+    hook(r.AudioNode && r.AudioNode.prototype, 'connect', makeConnect, own);
+    hook(r.AudioContext && r.AudioContext.prototype, 'resume', makeResume, own);
   };
 
   hookRealm(w);

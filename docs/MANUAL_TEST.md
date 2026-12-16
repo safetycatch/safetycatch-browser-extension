@@ -88,7 +88,7 @@ The notice appears only on platform host names (shared AI chats, site builders, 
 ## 7. Popup and options
 
 1. Click the shield icon on any ordinary site.
-   - Expected: "Protection is on for <site>", nine switches, "Trust this site", recent warnings from the steps above (site name, kind, level, time; never the copied text).
+   - Expected: "Protection is on for <site>", ten switches, "Trust this site", recent warnings from the steps above (site name, kind, level, time; never the copied text).
 2. Hold **Hold to trust <site>** with "1 hour" and "Only: Hidden copy and paste-a-command guard" selected. Repeat a test from section 1 on that site.
    - Expected: no paste warning while trusted, but a look-alike sign-in or download warning still appears there. The popup names the trusted protection. **Stop trusting this site** restores protection. Repeat with "All protections": no warning of any kind.
    - Fresh install only: the first-run page opens once in a new tab; reloading or updating the extension does not open it again.

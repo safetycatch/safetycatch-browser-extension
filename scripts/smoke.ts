@@ -26,6 +26,7 @@ import type { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { type BrowserRun, newBrowserRun, removeLeftovers } from './browser.ts';
 import { startPages } from './serve-pages.ts';
+import { MODULE_IDS } from '../src/shared/modules.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -1126,6 +1127,17 @@ async function main(): Promise<void> {
       } finally {
         await cdp.send('Target.closeTarget', { targetId: t.targetId });
       }
+      // 0.15.0 (C4): filled by a password manager, with no focus and no typing
+      const f = await Tab.open(cdp);
+      try {
+        await f.goto(`${site}/framed-login.html?fill=1`);
+        const view = await f.waitUi((v) => v.modalText.includes('fake PayPal'), 'the framed look-alike warning (filled without focus)');
+        let left = 'undefined';
+        for (let i = 0; i < 15 && left === 'undefined'; i++) { await sleep(400); left = await f.ev<string>('String(document.body.dataset.framevalue)'); }
+        check('framed sign-in form filled by a password manager without focus: the full-page warning shows and the filled password is taken back out', view.modalText.includes('fake PayPal') && left === 'empty', `left ${left}; ${view.text.slice(0, 160)}`);
+      } finally {
+        await cdp.send('Target.closeTarget', { targetId: f.targetId });
+      }
     });
 
     // 0.14.0 (round-2 audit C7): a scare page with a "repair tool" instead of a number, and an honest game
@@ -1150,7 +1162,14 @@ async function main(): Promise<void> {
         await sleep(500);
         const muted = await mutedOf();
         check('fake support alert without a number: quiet until the page locks the keyboard, then the full-page warning and the tab is muted', quiet && wall.modalText.includes('This alert is fake') && muted === 'true', `quiet ${quiet}; muted ${muted}`);
+        // 0.15.0 (C7): the page's Web Audio alarm is suspended while the warning shows, even though the page keeps calling resume()
+        await sleep(800);
+        const hushed = await t.ev<string>('String(document.body.dataset.audiostate)');
+        check('fake support alert: the page\'s Web Audio alarm is suspended while the warning shows', hushed === 'suspended', `audio state ${hushed}`);
         await t.press('Hold: I know this page and trust it', 1900);
+        let resumed = 'unknown';
+        for (let i = 0; i < 10 && resumed !== 'running'; i++) { await sleep(300); resumed = await t.ev<string>('String(document.body.dataset.audiostate)'); }
+        check('fake support alert: "continue" gives the Web Audio back', resumed === 'running', `audio state ${resumed}`);
         // the unmute goes page -> worker -> chrome.tabs; under load it can take a moment
         let unmuted = 'unknown';
         for (let i = 0; i < 10 && unmuted !== 'false'; i++) { await sleep(400); unmuted = await mutedOf(); }
@@ -1241,6 +1260,79 @@ async function main(): Promise<void> {
       const banner = await tab.waitUi((v) => v.bannerText.includes('Do not press Allow'), 'the fake click-Allow banner');
       const asked = await tab.ev<string>('document.getElementById("answer").textContent');
       check('fake click-Allow prompt: a page that asks for notifications and calls Allow proof of being human gets a banner; the request itself still runs', banner.bannerText.includes('Choose Block') && asked.startsWith('a'), `${asked}; ${banner.bannerText.slice(0, 160)}`);
+    });
+
+    // 0.15.0 (C7): the tab playing sound as an extra input
+    await group('fake support alert with sound', async () => {
+      const t = await Tab.open(cdp);
+      const probe = await Tab.open(cdp);
+      try {
+        await probe.goto(`chrome-extension://${l.extensionId}/options.html`);
+        const audible = async (): Promise<string> => probe.ev<string>(`chrome.tabs.query({}).then((tabs) => String(tabs.filter((x) => (x.url || '').includes('play=1')).map((x) => x.audible).join(',')))`);
+        await t.goto(`${site}/fake-support.html?audio=webaudio&play=1`);
+        const banner = await t.waitUi((v) => v.bannerText.includes('This alert is fake'), 'the fake support banner (before the sound)');
+        await t.click('#play');
+        let heard = 'false';
+        for (let i = 0; i < 10 && heard !== 'true'; i++) { await sleep(300); heard = await audible(); }
+        if (heard !== 'true') {
+          results.push(`SKIP  fake support alert with sound: this browser never marked the tab as playing sound (${heard})`);
+          return;
+        }
+        // the content script asks again 1.2 s after a click on a page with scare words
+        const wall = await t.waitUi((v) => v.modalText.includes('This alert is fake'), 'the fake support full-page warning (sound)');
+        check('fake support alert: a support page that starts an alarm sound gets the full-page warning without full screen', banner.modalText.trim() === '' && wall.modalText.includes('This alert is fake'), wall.text.slice(0, 200));
+      } finally {
+        await cdp.send('Target.closeTarget', { targetId: t.targetId });
+        await cdp.send('Target.closeTarget', { targetId: probe.targetId });
+      }
+    });
+
+    // 0.15.0: the extension pages load the shared design tokens; the colours people see did not change
+    await group('shared design tokens', async () => {
+      const t = await Tab.open(cdp);
+      try {
+        await t.goto(`chrome-extension://${l.extensionId}/options.html`);
+        await sleep(500);
+        const read = (): Promise<string> => t.ev<string>(`(() => { const s = getComputedStyle(document.documentElement); const p = document.createElement('button'); p.style.outlineColor = 'var(--focus)'; document.body.append(p); const o = getComputedStyle(p).outlineColor; p.remove(); return [s.getPropertyValue('--sc-focus').trim(), s.getPropertyValue('--sc-brand').trim(), o, getComputedStyle(document.body).color].join('|'); })()`);
+        // Same values as before the tokens file: light focus ring #0b57d0 (now from the tokens), dark #f59e0b (the extension's own).
+        const expected = { light: '#0b57d0|#0b5d5b|rgb(11, 87, 208)|rgb(17, 24, 39)', dark: '#8ab4f8|#62cdc7|rgb(245, 158, 11)|rgb(249, 250, 251)' };
+        const got: string[] = [];
+        for (const scheme of ['light', 'dark'] as const) {
+          await t.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+          await sleep(200);
+          got.push(`${scheme}: ${await read()}`);
+        }
+        await t.send('Emulation.setEmulatedMedia', { features: [] });
+        check('shared design tokens: the options page loads them, and its focus ring and text colour are unchanged in light and dark', got[0] === `light: ${expected.light}` && got[1] === `dark: ${expected.dark}`, got.join(' / '));
+      } finally {
+        await cdp.send('Target.closeTarget', { targetId: t.targetId });
+      }
+    });
+
+    // 0.15.0 (round-4 research-03): hidden instructions for AI assistants
+    await group('hidden instructions for AI assistants', async () => {
+      const visit = async (query: string, expect?: (v: UiView) => boolean): Promise<UiView> => {
+        const t = await Tab.open(cdp);
+        try {
+          await t.goto(`${site}/hidden-prompt.html?${query}`);
+          if (expect) return await t.waitUi(expect, `the hidden-instructions result (${query})`).catch(() => t.ui());
+          await sleep(4000);
+          return await t.ui();
+        } finally {
+          await cdp.send('Target.closeTarget', { targetId: t.targetId });
+        }
+      };
+      const found: string[] = [];
+      for (const how of ['font0', 'offscreen', 'colour', 'none', 'comment', 'clip']) {
+        const v = await visit(`how=${how}`, (x) => x.bannerText.includes('hides instructions for AI assistants'));
+        if (v.bannerText.includes('hides instructions for AI assistants') && v.bannerText.includes('passwords') && v.modalText.trim() === '') found.push(how);
+      }
+      check('hidden instructions: a data ask hidden six ways (zero font, off screen, same colour, display none, comment, 1 px clip) gets a banner each time', found.length === 6, found.join(','));
+      const cmd = await visit('how=offscreen&ask=command', (x) => x.modalText.includes('hides instructions for AI assistants'));
+      check('hidden instructions: a hidden download-and-run command gets the full-page warning', cmd.modalText.includes('Do not copy or run anything'), cmd.text.slice(0, 240));
+      const seen = await visit('how=visible');
+      const honest = await visit('how=honest');
+      check('hidden instructions: the same words in plain sight, and an honest hidden note for AI agents, get nothing', seen.text.trim() === '' && honest.text.trim() === '', `${seen.text.slice(0, 100)} | ${honest.text.slice(0, 100)}`);
     });
 
     await group('code-sharing scam', async () => {
@@ -1355,7 +1447,7 @@ async function main(): Promise<void> {
       const narrow = await tab.ev<string>(
         `(async () => { for (let i = 0; i < 60 && !document.getElementById('trust-scope')?.options.length; i++) await new Promise((r) => setTimeout(r, 100)); const scope = document.getElementById('trust-scope'); document.getElementById('trust-input').value = 'narrow-trust.example'; document.getElementById('trust-form').requestSubmit(); for (let i = 0; i < 40; i++) { const s = await chrome.storage.local.get('settings'); if (s.settings?.allowlist?.length) break; await new Promise((r) => setTimeout(r, 100)); } const s = await chrome.storage.local.get('settings'); const entry = s.settings?.allowlist?.find((e) => e.pattern === 'narrow-trust.example'); await new Promise((r) => setTimeout(r, 300)); const listed = document.getElementById('trust-list').innerText; await chrome.runtime.sendMessage({ type: 'remove-trust', pattern: 'narrow-trust.example' }); return JSON.stringify({ options: scope.options.length, chosen: scope.value, modules: entry?.modules ?? null, listed: listed.includes('Look-alike sign-in warning') }); })()`,
       );
-      check('trust: the options page adds a site for one protection by default and lists its scope', narrow === JSON.stringify({ options: 10, chosen: 'lookalike', modules: ['lookalike'], listed: true }), narrow);
+      check('trust: the options page adds a site for one protection by default and lists its scope', narrow === JSON.stringify({ options: MODULE_IDS.length + 1, chosen: 'lookalike', modules: ['lookalike'], listed: true }), narrow);
     });
 
     if (POLICY) {

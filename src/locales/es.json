@@ -258,5 +258,16 @@
   "welcome_helper_body": "Escribe el nombre de alguien de confianza, por ejemplo un familiar. Los avisos a página completa te sugerirán preguntarle antes de seguir. El nombre se queda en este ordenador.",
   "welcome_more": "Más ajustes de seguridad familiar",
   "welcome_done": "Listo",
-  "window_maybe_title": "Este recuadro de inicio de sesión puede ser falso"
+  "window_maybe_title": "Este recuadro de inicio de sesión puede ser falso",
+  "mod_hiddenPrompt": "Instrucciones ocultas para asistentes de IA",
+  "mod_hiddenPrompt_desc": "Avisa cuando una página esconde texto que usted no ve y que pide a los asistentes o navegadores de IA ejecutar comandos, pagar, enviar sus datos o borrar cosas.",
+  "hp_title": "Esta página esconde instrucciones para asistentes de IA",
+  "hp_lead_command": "Un texto que usted no ve en esta página pide a los asistentes de IA que ejecuten un comando en su ordenador.",
+  "hp_lead_pay": "Un texto que usted no ve en esta página pide a los asistentes de IA que envíen dinero o criptomonedas, o que aprueben un pago.",
+  "hp_lead_data": "Un texto que usted no ve en esta página pide a los asistentes de IA que envíen sus contraseñas, códigos o datos personales.",
+  "hp_lead_delete": "Un texto que usted no ve en esta página pide a los asistentes de IA que borren sus archivos, mensajes o datos.",
+  "hp_lead_command_people": "El texto oculto también contiene un comando que puede dañar su ordenador. No copie ni ejecute nada de esta página.",
+  "hp_do_assistant": "Si usa un asistente de IA o un navegador con IA, no le pida que lea, resuma o actúe en esta página.",
+  "hp_do_check": "Si un asistente ya trabajó en esta página, revise lo que hizo: mensajes enviados, pagos, descargas y ajustes cambiados.",
+  "hp_continue": "Quedarme en esta página"
 }

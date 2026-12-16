@@ -119,14 +119,32 @@ export type SupportUi = 'none' | 'banner' | 'interstitial';
  * Fake "your computer is locked, call this number" page. Only the engine's full pattern counts
  * (scare claim plus a number to call, not capped as an article). A page that has also taken
  * over the screen (full screen or pointer lock) gets the full-page warning.
+ *
+ * 0.15.0: `audible` (the browser reports that the tab is playing sound) is an extra input, never enough alone:
+ * the full support-scam pattern plus an alarm or voice gets the full-page warning even without a trap, and a
+ * scare page without a number (scare claim plus "do not close" or "fix this error") that plays sound gets a banner.
+ * Fake support pages play a looping alarm or a recorded voice; news and antivirus pages with the same words do
+ * not, and music or video sites do not have the words.
  */
-export function decideSupportScam(page: CheckedLevel, isSupportScam: boolean, trapped: boolean, scareWithoutNumber = false): SupportUi {
+export function decideSupportScam(page: CheckedLevel, isSupportScam: boolean, trapped: boolean, scareWithoutNumber = false, audible = false): SupportUi {
   // 0.14.0: a page that holds the screen or the keyboard AND says the computer is infected or locked AND tells you
   // not to close it or to run a fix is a scare page even without a number to call. Without the trap it stays quiet:
   // news articles and antivirus sites use the same words.
   if (trapped && scareWithoutNumber && atLeast(page, 'medium')) return 'interstitial';
-  if (!isSupportScam || !atLeast(page, 'high')) return 'none';
-  return trapped ? 'interstitial' : 'banner';
+  if (isSupportScam && atLeast(page, 'high')) return trapped || audible ? 'interstitial' : 'banner';
+  if (audible && scareWithoutNumber && atLeast(page, 'medium')) return 'banner';
+  return 'none';
+}
+
+export type HiddenPromptUi = 'banner' | 'page';
+
+/**
+ * 0.15.0: hidden instructions for AI assistants. A banner, because the person may not use an AI assistant at
+ * all; the full-page warning only when the hidden text also carries a command the engine rates high or worse
+ * (then the page is also a "paste this command" trap for people).
+ */
+export function decideHiddenPrompt(command: CheckedLevel | null): HiddenPromptUi {
+  return command !== null && atLeast(command, 'high') ? 'page' : 'banner';
 }
 
 export type CodeRelayUi = 'none' | 'banner' | 'page';

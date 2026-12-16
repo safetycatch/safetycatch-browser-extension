@@ -257,5 +257,16 @@
   "welcome_helper_body": "Type the name of someone you trust, such as a family member. Full-page warnings will suggest asking them before you go on. The name stays on this computer.",
   "welcome_more": "More family safety settings",
   "welcome_done": "Done",
-  "window_maybe_title": "This sign-in box may be fake"
+  "window_maybe_title": "This sign-in box may be fake",
+  "mod_hiddenPrompt": "Hidden instructions for AI assistants",
+  "mod_hiddenPrompt_desc": "Warns when a page hides text that you cannot see and that tells AI assistants or AI browsers to run commands, pay, send your data or delete things.",
+  "hp_title": "This page hides instructions for AI assistants",
+  "hp_lead_command": "Text you cannot see on this page tells AI assistants to run a command on your computer.",
+  "hp_lead_pay": "Text you cannot see on this page tells AI assistants to send money or crypto, or to approve a payment.",
+  "hp_lead_data": "Text you cannot see on this page tells AI assistants to send your passwords, codes or personal details.",
+  "hp_lead_delete": "Text you cannot see on this page tells AI assistants to delete your files, messages or data.",
+  "hp_lead_command_people": "The hidden text also holds a command that can harm your computer. Do not copy or run anything from this page.",
+  "hp_do_assistant": "If you use an AI assistant or an AI browser, do not ask it to read, summarise or act on this page.",
+  "hp_do_check": "If an assistant already worked on this page, check what it did: messages sent, payments, downloads and changed settings.",
+  "hp_continue": "Stay on this page"
 }

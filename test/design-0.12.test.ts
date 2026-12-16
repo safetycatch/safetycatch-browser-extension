@@ -60,7 +60,10 @@ test('focus rings reach 3:1 on the light and dark surfaces', () => {
   const dark = /outline-color:(#[0-9a-f]{6})/.exec(ui)?.[1] ?? '';
   assert.ok(contrast(dark, '#111827') >= 3, `${dark} on the dark card`);
   const css = readFileSync(new URL('../src/pages/pages.css', import.meta.url), 'utf8');
-  const focus = [...css.matchAll(/--focus: (#[0-9a-f]{6})/g)].map((m) => m[1]!);
+  // 0.15.0: the light value comes from the shared tokens file (var(--sc-focus), its first, light-scheme value).
+  const tokens = readFileSync(new URL('../src/pages/safetycatch-tokens.css', import.meta.url), 'utf8');
+  const shared = /--sc-focus: (#[0-9a-f]{6})/.exec(tokens)?.[1] ?? '';
+  const focus = [...css.matchAll(/--focus: (#[0-9a-f]{6}|var\(--sc-focus\))/g)].map((m) => (m[1] === 'var(--sc-focus)' ? shared : m[1]!));
   assert.equal(focus.length, 2);
   assert.ok(contrast(focus[0]!, '#ffffff') >= 3);
   assert.ok(contrast(focus[1]!, '#111827') >= 3);
