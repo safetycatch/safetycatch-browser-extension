@@ -72,6 +72,11 @@ const core = createCore({
     await chrome.tabs.update(tabId, { url: 'about:blank' });
     return true;
   },
+  setMuted: async (tabId, muted) => {
+    const was = (await chrome.tabs.get(tabId)).mutedInfo?.muted === true;
+    if (was !== muted) await chrome.tabs.update(tabId, { muted });
+    return was;
+  },
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   defer: (job) => {
     setTimeout(job, 0);
@@ -125,7 +130,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (req) job = handlePage(req);
   } else if (sender.tab && typeof sender.tab.id === 'number' && isContentType(message)) {
     const req = parseContentRequest(message);
-    if (req) job = core.handleContent(req, { tabId: sender.tab.id, frameId: sender.frameId ?? 0, tabUrl: sender.tab.url ?? sender.url ?? '' });
+    if (req) job = core.handleContent(req, { tabId: sender.tab.id, frameId: sender.frameId ?? 0, tabUrl: sender.tab.url ?? sender.url ?? '', frameUrl: sender.url ?? '' });
   }
   if (!job) return false;
   job.then(

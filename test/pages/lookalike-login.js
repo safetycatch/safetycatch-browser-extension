@@ -3,6 +3,11 @@
 (() => {
   const mode = new URLSearchParams(location.search).get('root');
   window.testPassword = document.getElementById('password');
+  // 0.14.0: ?embed=1 for the framed tests: the password box sits at a fixed place so a test can click it from outside.
+  if (mode === null && new URLSearchParams(location.search).get('embed') === '1') {
+    document.querySelector('.note').hidden = true;
+    Object.assign(window.testPassword.style, { position: 'fixed', top: '10px', left: '10px', width: '200px', height: '30px' });
+  }
   if (mode !== 'open' && mode !== 'closed') return;
   document.title = 'Log in to your account';
   const box = document.querySelector('.box');

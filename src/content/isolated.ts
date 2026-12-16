@@ -20,17 +20,17 @@ import { findTrust } from '../shared/allowlist.ts';
 import type { UpMessage } from '../shared/channel.ts';
 import { copyCandidates, newCopyContext, type CopyContext } from '../shared/copytrack.ts';
 import { decidePaste, type LoginUi, type PasteAction, type PasteSource } from '../shared/decisions.ts';
-import { createClipLedger, LATE_MS } from '../shared/clip-ledger.ts';
+import { changedElsewhere, createClipLedger, LATE_MS } from '../shared/clip-ledger.ts';
 import type { RiskLevel } from '../shared/levels.ts';
 import { parseModel, type WarningModel } from '../shared/model.ts';
 import type { ModuleId } from '../shared/modules.ts';
 import { isPlatformHint } from '../shared/platform-hints.ts';
 import { hasInstructionHint, hasScareHint, isAuthUrlCandidate, findDeviceAddress, isDeviceUrlCandidate, looksRunnable, mightHoldSecret, needsCommandCheck } from '../shared/prefilter.ts';
 import { looksLikeUserCode } from '../shared/user-code.ts';
-import { fakeWindowHost } from '../shared/drawn-window.ts';
+import { judgeDrawnWindow } from '../shared/drawn-window.ts';
 import { hasCodeRelayHint, isCodeField, type FieldInfo } from '../shared/code-relay.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
-import { isLoopbackHost, isSignInCodeLink } from '../shared/signin-code.ts';
+import { findSignInCodeLink, isLoopbackHost } from '../shared/signin-code.ts';
 import { LIMITS, type AuthReply, type ClipboardReply, type CodeRelayReply, type ContentRequest, type HandoutReply, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply, type CodePasteReply, type WindowReply } from '../shared/protocol.ts';
 import { DEFAULT_AI_SITES, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { matchesSite } from '../shared/sites.ts';
@@ -291,6 +291,9 @@ interface Outcome {
 
 const ledger = createClipLedger();
 let lastWindowFocus = 0;
+let lastWindowBlur = 0;
+/** 0.14.0: when the page last opened a window (reported by the window.open hook). */
+let lastPageOpen = 0;
 let lastSetData = 0;
 let lastSilent = 0;
 const copyWrote = new WeakSet<Event>();
@@ -313,7 +316,8 @@ function onClipboardChange(e: Event): void {
     // treat as focused
   }
   // Copied in another window or program and noticed on the way back, or with the browser's own menu ("Copy link address").
-  const elsewhere = !focused || now - lastWindowFocus < 1000 || now - lastMenu < 30_000;
+  // 0.14.0: not when the trip away was a short one into a window this page had just opened (see changedElsewhere).
+  const elsewhere = changedElsewhere({ focused, now, lastFocus: lastWindowFocus, lastBlur: lastWindowBlur, lastMenu, lastPageOpen });
   setTimeout(() => {
     if (ledger.settle() && !elsewhere) silentChange();
   }, LATE_MS);
@@ -618,6 +622,9 @@ function onUp(m: UpMessage): void {
     case 'r':
       readGate(m);
       return;
+    case 'o':
+      lastPageOpen = Date.now();
+      return;
     case 'k':
       if (__TOP_FRAME__) {
         keyboardLocked = true;
@@ -707,7 +714,7 @@ function localCodeModel(): WarningModel | null {
  * The service worker decides (module switch, trusted sites) and words the warning.
  */
 function codePasteBlocks(e: Event, text: string, saved: SavedTarget | null): boolean {
-  if (!isSignInCodeLink(text) || isLoopbackHost(topHost()) || isLoopbackHost(location.hostname)) return false;
+  if (findSignInCodeLink(text) === null || isLoopbackHost(topHost()) || isLoopbackHost(location.hostname)) return false;
   e.preventDefault();
   e.stopImmediatePropagation();
   const target = saved ?? saveTarget(doc);
@@ -737,7 +744,7 @@ function codePasteBlocks(e: Event, text: string, saved: SavedTarget | null): boo
  * Ordinary text is let through at once; the service worker words the warning and the page gets nothing on "no".
  */
 function readGate(m: UpMessage): void {
-  if (!alive || !isSignInCodeLink(m.text) || isLoopbackHost(topHost()) || isLoopbackHost(location.hostname)) {
+  if (!alive || findSignInCodeLink(m.text) === null || isLoopbackHost(topHost()) || isLoopbackHost(location.hostname)) {
     channel?.reply(m.id, true);
     return;
   }
@@ -765,7 +772,7 @@ function onDrop(e: Event): void {
   } catch {
     return;
   }
-  if (!isSignInCodeLink(text)) return;
+  if (findSignInCodeLink(text) === null) return;
   // A "Paste anyway" puts the address where it was dropped.
   const field = eventField(e);
   if (field instanceof HTMLElement) {
@@ -840,7 +847,8 @@ function onPaste(e: Event): void {
 
 // ---------------------------------------------------------------- look-alike sign-in page (top frame)
 
-const login: { state: 'idle' | 'checking' | 'done'; ui: LoginUi; model: WarningModel | null; acked: boolean; href: string; checks: number } = {
+const login: { state: 'idle' | 'checking' | 'done'; ui: LoginUi; model: WarningModel | null; acked: boolean; href: string; checks: number; asking: boolean } = {
+  asking: false,
   state: 'idle',
   ui: 'none',
   model: null,
@@ -870,9 +878,12 @@ function eventField(e: Event): unknown {
 
 function showLoginModal(): void {
   const model = login.model;
-  if (!model || ui.modalOpen()) return;
+  // In a sub-frame the warning is drawn by the top frame: ask once and hold typing until it answers.
+  if (!model || ui.modalOpen() || login.asking) return;
   const field = deepActive(doc);
+  if (!__TOP_FRAME__) login.asking = true;
   ui.modal(model, (id, h) => {
+    login.asking = false;
     if (id === 'leave') {
       leave();
     } else if (id === 'stay') {
@@ -886,12 +897,15 @@ function showLoginModal(): void {
 }
 
 function checkLogin(): void {
-  if (!__TOP_FRAME__ || !stillAlive() || login.state === 'checking' || login.checks >= 5) return;
+  if (!stillAlive() || login.state === 'checking' || login.checks >= 5) return;
   if (login.state === 'done' && login.href === location.href) return;
   login.state = 'checking';
   login.href = location.href;
   login.checks++;
-  void ask<LoginReply>({ type: 'check-login', title: doc.title, pageText: pageText(LIMITS.loginText), referrer: doc.referrer }, PASSIVE_TIMEOUT_MS).then((reply) => {
+  // 0.14.0: a sub-frame asks about its own address (frame: true); the top frame shows the warning.
+  const request: ContentRequest = { type: 'check-login', title: doc.title, pageText: pageText(LIMITS.loginText), referrer: doc.referrer };
+  if (!__TOP_FRAME__) request.frame = true;
+  void ask<LoginReply>(request, PASSIVE_TIMEOUT_MS).then((reply) => {
     login.ui = 'none';
     login.model = null;
     if (!reply) {
@@ -918,7 +932,7 @@ function checkLogin(): void {
 
 /** Stop typing into a password field on a page judged to be a look-alike, and show why. */
 function loginBlocks(e: Event): boolean {
-  if (!__TOP_FRAME__ || !alive || !isPassword(eventField(e))) return false;
+  if (!alive || !isPassword(eventField(e))) return false;
   if (login.state === 'idle' || (login.state === 'done' && login.href !== location.href)) checkLogin();
   if (login.ui !== 'intercept' || login.acked || !login.model) return false;
   if (e.type !== 'focusin') {
@@ -945,26 +959,60 @@ let windowShown = false;
 let windowScans = 0;
 let windowTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Short texts in a layer: leaf elements and read-only fields (a fake address bar can be either). */
-function layerTexts(layer: Element, below: DOMRect): string[] {
+const PADLOCK_SELECTOR = '[aria-label*="lock" i], [title*="lock" i], img[alt*="lock" i], [aria-label*="secure" i], [class*="padlock" i]';
+const PADLOCK_RE = /[\u{1F512}\u{1F510}]|\b(?:padlock|lock|secure)\b/iu;
+
+/**
+ * Short texts in a layer (0.14.0: structure first): leaf elements and read-only fields (a fake address bar can be
+ * either), the joined text of small rows (an address split over several spans), and `alt`, `aria-label` and
+ * `title` values (an address drawn as a picture). Also whether the bar shows a padlock.
+ */
+function layerTexts(layer: Element, below: DOMRect): { texts: string[]; padlock: boolean } {
   const out: string[] = [];
+  let padlock = false;
   const walker = doc.createTreeWalker(layer, NodeFilter.SHOW_ELEMENT);
   let count = 0;
   for (let node = walker.nextNode(); node && count < 600; node = walker.nextNode(), count++) {
     const el = node as Element;
-    const isField = el instanceof HTMLInputElement && el.type !== 'password' && (el.readOnly || el.disabled);
-    if (!isField && el.childElementCount > 0) continue;
     // The address bar sits just above the sign-in frame or form, across the same columns.
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0 || r.bottom > below.top + 8 || r.bottom < below.top - 420 || r.right < below.left || r.left > below.right) continue;
-    const text = isField ? el.value : (el.textContent ?? '');
-    if (text.length <= 300) out.push(text);
+    for (const name of ['alt', 'aria-label', 'title']) {
+      const v = el.getAttribute(name);
+      if (v && v.length <= 300) {
+        out.push(v);
+        if (PADLOCK_RE.test(v)) padlock = true;
+      }
+    }
+    const isField = el instanceof HTMLInputElement && el.type !== 'password' && (el.readOnly || el.disabled);
+    if (isField) {
+      out.push(el.value.slice(0, 300));
+      continue;
+    }
+    const text = el.textContent ?? '';
+    if (/[\u{1F512}\u{1F510}]/u.test(text) && text.length <= 300) padlock = true;
+    if (el.localName === 'svg' && el.childElementCount > 0 && text.trim() === '') padlock = padlock || r.width < 40;
+    if (text.length > 300) continue;
+    if (el.childElementCount === 0) out.push(text);
+    else if (el.childElementCount <= 12) out.push(text.replace(/\s+/g, ' '));
   }
-  return out;
+  // A padlock picture often has no size of its own in the layout (an inline SVG): look for one by name anywhere in the box.
+  if (!padlock) padlock = layer.querySelector(PADLOCK_SELECTOR) !== null || /[\u{1F512}\u{1F510}]/u.test((layer.textContent ?? '').slice(0, 2000));
+  return { texts: out, padlock };
+}
+
+function frameHostOf(target: Element): string {
+  if (!(target instanceof HTMLIFrameElement)) return '';
+  try {
+    const u = new URL(target.src, location.href);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.hostname : '';
+  } catch {
+    return '';
+  }
 }
 
 /** The sign-in site a box drawn over the page pretends to be, or null. */
-function findFakeWindow(): string | null {
+function findFakeWindow(): { host: string; listed: boolean } | null {
   const targets = queryDeep('iframe, input[type="password" i]', 20);
   for (let i = 0; i < targets.length && i < 20; i++) {
     const target = targets[i];
@@ -978,8 +1026,8 @@ function findFakeWindow(): string | null {
       if (position === 'fixed' || position === 'absolute') break;
     }
     if (!layer) continue;
-    const host = fakeWindowHost(layerTexts(layer, rect), location.hostname);
-    if (host) return host;
+    const found = judgeDrawnWindow({ ...layerTexts(layer, rect), frameHost: frameHostOf(target) }, location.hostname);
+    if (found) return found;
   }
   return null;
 }
@@ -988,16 +1036,20 @@ function scanForWindow(): void {
   windowTimer = undefined;
   if (!__TOP_FRAME__ || windowShown || windowScans >= 40 || !stillAlive()) return;
   windowScans++;
-  let shown: string | null = null;
+  let found: { host: string; listed: boolean } | null = null;
   try {
-    shown = findFakeWindow();
+    found = findFakeWindow();
   } catch {
     return;
   }
-  if (!shown) return;
+  if (!found) return;
   windowShown = true;
-  void ask<WindowReply>({ type: 'check-window', shown }, PASSIVE_TIMEOUT_MS).then((reply) => {
+  void ask<WindowReply>({ type: 'check-window', shown: found.host, listed: found.listed }, PASSIVE_TIMEOUT_MS).then((reply) => {
     const model = reply ? parseModel(reply.model) : null;
+    if (reply?.ui === 'banner' && model) {
+      ui.banner(model);
+      return;
+    }
     if (!reply || reply.ui !== 'modal' || !model) return;
     ui.modal(model, (id, h) => {
       if (id === 'leave') {
@@ -1137,7 +1189,7 @@ function checkSupport(): void {
   const trapped = isTrapped();
   if (supportShown === 'banner' && !trapped) return;
   const text = pageText(LIMITS.pageText);
-  if (!hasScareHint(text)) return;
+  if (!hasScareHint(text, trapped)) return;
   supportTries++;
   const request: ContentRequest = trapped && !screenTrapped() ? { type: 'check-support', pageText: text, trapped, keys: true } : { type: 'check-support', pageText: text, trapped };
   void ask<SupportReply>(request, PASSIVE_TIMEOUT_MS).then((reply) => {
@@ -1146,11 +1198,13 @@ function checkSupport(): void {
     if (reply.ui === 'interstitial') {
       supportShown = 'interstitial';
       release();
+      tell({ type: 'mute', on: true });
       ui.modal(model, (id, h) => {
         if (id === 'leave') {
           leave();
         } else if (id === 'continue') {
           h.close();
+          tell({ type: 'mute', on: false });
           tell({ type: 'ack', scope: 'support' });
           report('supportScam', 'proceeded', model);
         }
@@ -1269,6 +1323,10 @@ function onWindowFocus(e: Event): void {
   if (e.isTrusted && e.target === w) lastWindowFocus = Date.now();
 }
 
+function onWindowBlur(e: Event): void {
+  if (e.isTrusted && e.target === w) lastWindowBlur = Date.now();
+}
+
 function onTrusted(e: Event): void {
   if (!e.isTrusted || ui.owns(e)) return;
   if (e.type === 'contextmenu') lastMenu = Date.now();
@@ -1280,6 +1338,10 @@ function onTrusted(e: Event): void {
     if (e.type === 'focusin') codeFieldFocused(e);
     loginBlocks(e);
   }
+}
+
+function onFrameField(e: Event): void {
+  if (e.isTrusted) loginBlocks(e);
 }
 
 const channel = idle ? null : createIsoChannel(w, (bytes) => crypto.getRandomValues(bytes), onUp);
@@ -1295,12 +1357,15 @@ function attach(): void {
   w.addEventListener('keydown', onKeyDown, true);
   for (const type of ['pointerdown', 'contextmenu']) w.addEventListener(type, onTrusted, true);
   w.addEventListener('focus', onWindowFocus, true);
+  w.addEventListener('blur', onWindowBlur, true);
   try {
     // Chrome and Edge 2025+; missing on plain-http pages and in Firefox, where only the hooks and copy events remain.
     (navigator.clipboard as EventTarget | undefined)?.addEventListener('clipboardchange', onClipboardChange);
   } catch {
     // no such event here
   }
+  // 0.14.0: a sign-in form inside a sub-frame is checked when its password box gets focus (no scanning in frames).
+  if (!__TOP_FRAME__) for (const type of ['focusin', 'beforeinput']) w.addEventListener(type, onFrameField, true);
   if (__TOP_FRAME__) {
     for (const type of ['focusin', 'beforeinput', 'drop']) w.addEventListener(type, onTrusted, true);
     w.addEventListener('hashchange', checkAuth, true);

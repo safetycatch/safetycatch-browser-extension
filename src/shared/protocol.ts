@@ -27,7 +27,7 @@ export const LIMITS = {
 
 export type ContentRequest =
   | { type: 'check-clipboard'; text: string; pageText: string; source: PasteSource; tampered: boolean }
-  | { type: 'check-login'; title: string; pageText: string; referrer: string }
+  | { type: 'check-login'; title: string; pageText: string; referrer: string; frame?: boolean }
   | { type: 'check-auth'; referrer: string }
   /**
    * The page put a text shaped like a device sign-in code on the clipboard. The code itself is not sent.
@@ -42,7 +42,8 @@ export type ContentRequest =
   /** Does the page ask for a security code that will reach someone else (a code-relay page)? */
   | { type: 'check-code-relay'; pageText: string }
   /** A box drawn on the page shows this sign-in site's address as text (a fake pop-up window?). */
-  | { type: 'check-window'; shown: string }
+  | { type: 'check-window'; shown: string; listed?: boolean }
+  | { type: 'mute'; on: boolean }
   /** The person is pasting or dropping a sign-in address that carries a code ("ConsentFix"). */
   | { type: 'check-code-paste'; text: string; read?: boolean }
   | { type: 'check-secrets'; text: string }
@@ -116,7 +117,8 @@ export interface CodeRelayReply {
   model?: unknown;
 }
 export interface WindowReply {
-  ui: 'none' | 'modal';
+  /** 0.14.0: `banner` for an address that is not a well-known sign-in site. */
+  ui: 'none' | 'modal' | 'banner';
   model?: unknown;
 }
 
@@ -158,7 +160,7 @@ export function parseContentRequest(raw: unknown): ContentRequest | null {
       return { type: 'check-clipboard', text: clip(r['text'], LIMITS.text), pageText: s(r['pageText'], LIMITS.pageText), source, tampered: r['tampered'] === true };
     }
     case 'check-login':
-      return { type: 'check-login', title: s(r['title'], LIMITS.title), pageText: s(r['pageText'], LIMITS.loginText), referrer: s(r['referrer'], LIMITS.url) };
+      return { type: 'check-login', title: s(r['title'], LIMITS.title), pageText: s(r['pageText'], LIMITS.loginText), referrer: s(r['referrer'], LIMITS.url), ...(r['frame'] === true ? { frame: true } : {}) };
     case 'check-auth':
       return { type: 'check-auth', referrer: s(r['referrer'], LIMITS.url) };
     case 'code-handout':
@@ -177,9 +179,11 @@ export function parseContentRequest(raw: unknown): ContentRequest | null {
     case 'check-code-relay':
       if (typeof r['pageText'] !== 'string') return null;
       return { type: 'check-code-relay', pageText: clip(r['pageText'], LIMITS.pageText) };
+    case 'mute':
+      return typeof r['on'] === 'boolean' ? { type: 'mute', on: r['on'] } : null;
     case 'check-window':
       if (typeof r['shown'] !== 'string') return null;
-      return { type: 'check-window', shown: clip(r['shown'], 300) };
+      return typeof r['listed'] === 'boolean' ? { type: 'check-window', shown: clip(r['shown'], 300), listed: r['listed'] } : { type: 'check-window', shown: clip(r['shown'], 300) };
     case 'check-code-paste':
       if (typeof r['text'] !== 'string') return null;
       return r['read'] === true ? { type: 'check-code-paste', text: clip(r['text'], 9000), read: true } : { type: 'check-code-paste', text: clip(r['text'], 9000) };
@@ -240,7 +244,7 @@ export function parsePageRequest(raw: unknown): PageRequest | null {
 }
 
 /** Names of the request types a content script may send. Everything else needs an extension page as sender. */
-export const CONTENT_TYPES: readonly string[] = ['check-clipboard', 'check-login', 'check-auth', 'code-handout', 'check-page', 'check-support', 'check-push', 'check-code-relay', 'check-window', 'check-code-paste', 'check-secrets', 'report', 'ack', 'leave', 'ask-top', 'show-top'];
+export const CONTENT_TYPES: readonly string[] = ['check-clipboard', 'check-login', 'check-auth', 'code-handout', 'check-page', 'check-support', 'check-push', 'check-code-relay', 'check-window', 'check-code-paste', 'check-secrets', 'report', 'ack', 'leave', 'mute', 'ask-top', 'show-top'];
 
 export function isContentType(raw: unknown): boolean {
   return typeof raw === 'object' && raw !== null && CONTENT_TYPES.includes((raw as Record<string, unknown>)['type'] as string);

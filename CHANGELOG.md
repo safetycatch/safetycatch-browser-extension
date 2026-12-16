@@ -4,6 +4,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-16
+
+Five open items from the second audit (C4, C5, C7, C8, C11 in the round-2 browser-extension notes).
+
+### Added
+
+- **Sign-in forms inside a frame are checked (C4).** A look-alike sign-in form embedded from another site in an innocent-looking page was judged by the outer page only. The frame now asks when its password box gets focus (frames do not scan, to keep the cost on ad and widget frames at zero), the service worker judges the frame's own address, and the top frame shows the banner and the full-page warning; typing in the frame waits for the decision. Trusting the outer page also quiets its frames. This also gives the smoke test its first cross-origin frame relay check.
+- **Fake sign-in windows are judged by their structure first (C5).** An address split over several pieces with empty elements between them, an address that is only a picture's `alt`, `aria-label` or `title`, and SVG text are read. A box whose frame really is the shown site is left alone. A padlock and a plain address of a company that is not on the list of well-known sign-in sites, drawn over a frame from a third site, gets a banner ("This sign-in box may be fake") instead of nothing. The service worker compares sites with the engine's registrable domain, so `accounts.google.co.uk` on a `google.co.uk` page is quiet.
+- **Scare pages without a number (C7).** Some fake "your computer is locked" pages push a "repair tool" download instead of a phone number. When a page holds the screen or the keyboard and the engine finds both the scare claim and "do not close" or "fix this error", the full-page warning is shown even without a number. Without the trap these words stay quiet (news and antivirus pages use them). The tab is muted while that warning shows and gets its sound back on "continue", on "Leave this page" and when the tab moves on to another site, but only when SafetyCatch muted it (a reload of the scare page stays muted).
+- **ConsentFix lure side (C8).** An app-approval page that sends its result to a program on this computer (a loopback `redirect_uri`), reached by a link from a website, gets the full-page warning naming that website; opened by a local tool (no page before it) it stays as before. A pasted or dropped sign-in address with a code is now found inside a sentence ("here it is: http://localhost/?code=..."); an ordinary link in a sentence is untouched.
+- **Clipboard written from the page's own pop-up (C11).** `window.open` is now hooked: a same-origin window it returns gets the clipboard hooks at once (like a new frame), and the call is reported. A clipboard change noticed after a short trip (under 3 s) into a window the page had just opened is no longer taken for "copied in another program".
+
+### Not done
+
+- C7: `tab.audible` is not used as an input; muting is not tried in Firefox. C11: the timing rule is unit-tested only; neither part has had a Firefox pass (Firefox has no `clipboardchange` event). C4: frames are checked on focus, so a frame whose form is filled by a password manager without focus is not checked. C8's loopback-redirect raise is unit-tested only: the smoke test cannot map real identity-provider hosts (they force https). The smoke test cannot hold typing inside a cross-origin frame, so that path is unit-tested.
+
+### Checked
+
+- 369 unit tests (16 new in `test/audit-0.14.test.ts`, 1 in `test/hooks.test.ts`), 92 browser checks in Chrome 158, run group by group on the test PC (new: split, picture, unlisted, genuine and mock-up drawn windows; framed sign-in form; scare page without a number with mute and unmute; a game with a keyboard lock; a sign-in address inside a sentence; a clipboard write from a new window the page opened).
+
 ## [0.13.0] - 2026-12-16
 
 Design steps 1 and 2 of the suite's design plan.

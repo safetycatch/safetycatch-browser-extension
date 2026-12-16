@@ -257,5 +257,6 @@
   "welcome_helper_title": "Une personne à qui demander (facultatif)",
   "welcome_helper_body": "Écrivez le nom d'une personne de confiance, par exemple un proche. Les alertes en pleine page vous proposeront de lui demander avant de continuer. Le nom reste sur cet ordinateur.",
   "welcome_more": "Plus de réglages de sécurité familiale",
-  "welcome_done": "Terminé"
+  "welcome_done": "Terminé",
+  "window_maybe_title": "Cette fenêtre de connexion est peut-être fausse"
 }

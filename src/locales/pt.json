@@ -257,5 +257,6 @@
   "welcome_helper_title": "Alguém a quem perguntar (opcional)",
   "welcome_helper_body": "Escreva o nome de alguém de confiança, por exemplo um familiar. Os avisos de página inteira vão sugerir perguntar-lhe antes de continuar. O nome fica neste computador.",
   "welcome_more": "Mais definições de segurança familiar",
-  "welcome_done": "Concluído"
+  "welcome_done": "Concluído",
+  "window_maybe_title": "Esta caixa de login pode ser falsa"
 }

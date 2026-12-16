@@ -796,6 +796,25 @@ async function main(): Promise<void> {
       await sleep(150);
     });
 
+    // 0.14.0 (round-2 audit C11): the new window writes with its own clipboard function and closes
+    await group('paste guard: written from a new window the page opened', async () => {
+      await tab.goto(`${site}/fake-captcha.html?via=popupwrite`);
+      await tab.click('#verify');
+      await sleep(1500);
+      const status = await tab.ev<string>('document.getElementById("status").textContent');
+      const view = await tab.ui();
+      if (!view.modalText.includes('wants you to paste a command') && !view.modalText.includes('secretly copied')) {
+        const now = await readClipboard();
+        if (now === (await tab.ev<string>('window.testCommand()'))) check('fake CAPTCHA (written from a new window): neutralised and warned', false, `the command reached the clipboard; page says: ${status}`);
+        else results.push(`SKIP  fake CAPTCHA (written from a new window): this browser did not let the test page copy from a new window (${status || 'no status'})`);
+        return;
+      }
+      const now = await readClipboard();
+      check('fake CAPTCHA (written from a new window): neutralised and warned', now.startsWith(NOTE), `clipboard: ${now.slice(0, 120)}`);
+      await tab.press('Keep it removed');
+      await sleep(150);
+    });
+
     await group('paste guard on a plain-http page', async () => {
       // Without https there is no navigator.clipboard: the page must use execCommand, and so must our harmless note.
       let opened = false;
@@ -1068,6 +1087,85 @@ async function main(): Promise<void> {
       check('fake sign-in window: a box drawn by the page with a Google address bar as text gets a full-page warning', view.modalText.includes('accounts.google.com') && view.modalText.includes('dragged outside the browser'), view.modalText.slice(0, 240));
     });
 
+    // 0.14.0 (round-2 audit C5): the drawn window judged by its structure
+    await group('fake sign-in window, structure first', async () => {
+      // Positive cases wait for the expected warning (slow machines); the quiet cases look after a fixed pause.
+      const drawn = async (query: string, expect?: (v: UiView) => boolean): Promise<UiView> => {
+        const t = await Tab.open(cdp);
+        try {
+          await t.goto(`${site}/drawn-window.html?${query}`);
+          await t.click('#signin');
+          if (expect) return await t.waitUi(expect, `the drawn-window result (${query})`).catch(() => t.ui());
+          await sleep(3000);
+          return await t.ui();
+        } finally {
+          await cdp.send('Target.closeTarget', { targetId: t.targetId });
+        }
+      };
+      const split = await drawn('split=3', (v) => v.modalText.includes('This sign-in window is fake'));
+      check('fake sign-in window: an address split over several pieces is still read', split.modalText.includes('This sign-in window is fake') && split.modalText.includes('accounts.google.com'), split.text.slice(0, 200));
+      const alt = await drawn('alt=1', (v) => v.modalText.includes('This sign-in window is fake'));
+      check('fake sign-in window: an address drawn as a picture (alt text) is read', alt.modalText.includes('This sign-in window is fake'), alt.text.slice(0, 200));
+      const own = await drawn('own=1', (v) => v.bannerText.includes('may be fake'));
+      check('fake sign-in window: an unlisted company address with a padlock over a frame from another site gets a banner', own.modalText.trim() === '' && own.bannerText.includes('may be fake') && own.bannerText.includes('sso.acme-corp.example'), own.text.slice(0, 200));
+      const genuine = await drawn('genuine=1');
+      const mock = await drawn('mock=1');
+      check('fake sign-in window: a frame that really is the shown site, and a marketing picture of a browser, get nothing', genuine.text.trim() === '' && mock.text.trim() === '', `${genuine.text.slice(0, 100)} | ${mock.text.slice(0, 100)}`);
+    });
+
+    // 0.14.0 (round-2 audit C4): a sign-in form from another site inside a frame
+    await group('sign-in form inside a frame', async () => {
+      const t = await Tab.open(cdp);
+      try {
+        await t.goto(`${site}/framed-login.html`);
+        await sleep(1500);
+        const rect = JSON.parse(await t.ev<string>('JSON.stringify(document.getElementById("login").getBoundingClientRect())')) as { left: number; top: number };
+        await t.mouse(rect.left + 60, rect.top + 25);
+        const view = await t.waitUi((v) => v.modalText.includes('fake PayPal'), 'the framed look-alike warning');
+        check('framed sign-in form from another site: the top frame shows the full-page warning naming the frame address', view.modalText.includes('127.0.0.1') && view.bannerText.includes('fake PayPal'), view.text.slice(0, 240));
+      } finally {
+        await cdp.send('Target.closeTarget', { targetId: t.targetId });
+      }
+    });
+
+    // 0.14.0 (round-2 audit C7): a scare page with a "repair tool" instead of a number, and an honest game
+    await group('fake support alert without a number', async () => {
+      const t = await Tab.open(cdp);
+      const probe = await Tab.open(cdp);
+      try {
+        await probe.goto(`chrome-extension://${l.extensionId}/options.html`);
+        // only the tab under test has nonumber=1 (an earlier group leaves the main tab, muted, on fake-support.html)
+        const mutedOf = async (): Promise<string> => probe.ev<string>(`chrome.tabs.query({}).then((tabs) => String(tabs.filter((x) => (x.url || '').includes('fake-support.html') && (x.url || '').includes('nonumber=1')).map((x) => x.mutedInfo?.muted).join(',')))`);
+        await t.goto(`${site}/fake-support.html?nonumber=1&audio=webaudio`);
+        await sleep(1500);
+        const quiet = (await t.ui()).text.trim() === '';
+        await t.click('#lock');
+        await sleep(600);
+        const lock = await t.ev<string>('String(document.body.dataset.lock)');
+        if (lock.startsWith('refused')) {
+          results.push(`SKIP  fake support alert without a number: ${lock}`);
+          return;
+        }
+        const wall = await t.waitUi((v) => v.modalText.includes('This alert is fake'), 'the fake support full-page warning (no number)');
+        await sleep(500);
+        const muted = await mutedOf();
+        check('fake support alert without a number: quiet until the page locks the keyboard, then the full-page warning and the tab is muted', quiet && wall.modalText.includes('This alert is fake') && muted === 'true', `quiet ${quiet}; muted ${muted}`);
+        await t.press('Hold: I know this page and trust it', 1900);
+        // the unmute goes page -> worker -> chrome.tabs; under load it can take a moment
+        let unmuted = 'unknown';
+        for (let i = 0; i < 10 && unmuted !== 'false'; i++) { await sleep(400); unmuted = await mutedOf(); }
+        check('fake support alert: "continue" gives the sound back', unmuted === 'false', `muted ${unmuted}; warning still shown: ${(await t.ui()).modalText.includes('This alert is fake')}`);
+        await t.goto(`${site}/fake-support.html?game=1`);
+        await sleep(800);
+        await t.click('#lock');
+        await sleep(2500);
+        check('a full-screen game with "locked" in its score line and a keyboard lock: nothing shown', (await t.ui()).text.trim() === '', (await t.ui()).text.slice(0, 160));
+      } finally {
+        await cdp.send('Target.closeTarget', { targetId: t.targetId });
+        await cdp.send('Target.closeTarget', { targetId: probe.targetId });
+      }
+    });
+
     await group('sign-in address paste (ConsentFix)', async () => {
       if (!(await tab.goto(`http://${PASTE_HOST}:${port}/code-paste.html`, 6000)) || !(await tab.ev<string>('document.title')).includes('Finish setting up')) {
         results.push(`SKIP  sign-in address paste: ${PASTE_HOST} could not be opened`);
@@ -1086,6 +1184,16 @@ async function main(): Promise<void> {
       await tab.paste();
       await sleep(600);
       check('ConsentFix: an ordinary address pastes normally, no dialog', (await tab.ev<string>('document.getElementById("area").value')) === 'https://example.com/settings' && (await noUi()));
+      // 0.14.0 (round-2 audit C8): the address inside a sentence ("here it is: ...") is held back too
+      await tab.goto(`http://${PASTE_HOST}:${port}/code-paste.html?wrap=1`);
+      await tab.click('#copy-code');
+      await tab.click('#area');
+      await tab.paste();
+      const wrapped = await tab.waitUi((v) => v.modalText.includes('Do not paste this sign-in address'), 'the sign-in address warning (inside a sentence)');
+      check('ConsentFix: the sign-in address inside a sentence is held back too', wrapped.modalText.includes(PASTE_HOST), wrapped.modalText.slice(0, 200));
+      await tab.press('Do not paste');
+      await sleep(300);
+      await tab.goto(`http://${PASTE_HOST}:${port}/code-paste.html`);
 
       // 0.8: the page reads the clipboard itself (navigator.clipboard.readText), so there is no paste to hold back
       const origin = `http://${PASTE_HOST}:${port}`;

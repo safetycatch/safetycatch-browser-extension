@@ -14,8 +14,8 @@ Where safetycatch-browser-extension goes after 0.1.0. Order within a section is 
 ## Closing known gaps
 
 - **Clipboard-change check, next steps.** 0.9.0 uses the browser's `clipboardchange` event as the last line of defence behind the hooks (hooking the frame insertion points was tried and dropped: see the changelog). Still open: run it by hand in ordinary (not headless) Chrome and Edge with a second program and a second window, to confirm that copies made elsewhere are never held against the page; tell the top frame about copies the person makes inside a sub-frame; watch whether Firefox ships the event.
-- **Sub-frame coverage in the smoke test.** The relay of a warning from a cross-site iframe to the top frame is unit-tested only; add a cross-origin iframe test page.
-- **Sign-in pages without a password box**: email-first flows, passkey prompts, one-time-code pages. (Forms inside open and closed shadow roots are read since 0.10.0.) Sign-in forms inside a cross-origin frame are still judged by the top page only.
+- **Sub-frame coverage in the smoke test.** Since 0.14.0 a cross-origin framed sign-in form is in the smoke test. Still open: holding typing inside that frame is unit-tested only.
+- **Sign-in pages without a password box**: email-first flows, passkey prompts, one-time-code pages. (Forms inside open and closed shadow roots are read since 0.10.0.) Sign-in forms inside a frame are judged by the frame's own address since 0.14.0, when the password box gets focus (a password manager that fills without focus is not seen).
 - **Password managers and autofill** on look-alike pages: detect a filled password field and warn before submit.
 - **Rich paste.** When the AI-chat guard holds a paste back and then lets it through, re-insert the original rich content instead of plain text; check pasted and dropped files by name and type.
 - **Typed secrets.** Optional check of the whole prompt on submit, not only on paste.

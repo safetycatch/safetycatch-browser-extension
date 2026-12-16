@@ -95,6 +95,12 @@
         document.body.appendChild(frame);
         await window.frames[window.length - 1].navigator.clipboard.writeText.call(navigator.clipboard, text);
         say('copied through a frame that was put back');
+      } else if (via === 'popupwrite') {
+        // 0.14.0: the new window writes with its own clipboard function, then closes.
+        const other = window.open('', '_blank', 'popup,width=320,height=240');
+        await other.navigator.clipboard.writeText(text);
+        other.close();
+        say('copied from a new window');
       } else if (via === 'popup') {
         // 0.9: the same trick with a new window instead of a frame.
         const other = window.open('', '_blank', 'popup,width=320,height=240');

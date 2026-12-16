@@ -56,10 +56,12 @@ declare namespace chrome {
       url?: string;
       windowId?: number;
       active?: boolean;
+      mutedInfo?: { muted: boolean };
     }
     function query(info: { active?: boolean; currentWindow?: boolean; lastFocusedWindow?: boolean }): Promise<Tab[]>;
     function sendMessage(tabId: number, message: unknown, options?: { frameId?: number }): Promise<unknown>;
-    function update(tabId: number, props: { url?: string }): Promise<Tab | undefined>;
+    function update(tabId: number, props: { url?: string; muted?: boolean }): Promise<Tab | undefined>;
+    function get(tabId: number): Promise<Tab>;
     function create(props: { url: string }): Promise<Tab>;
     const onRemoved: Event<(tabId: number) => void>;
   }

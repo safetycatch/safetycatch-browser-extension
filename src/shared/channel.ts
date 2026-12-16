@@ -26,9 +26,9 @@ export const TOKEN_CHARS = 32;
  * `x` execCommand copy/cut starting, `X` finished, `t` a hook was replaced,
  * `n` the page asked for permission to send notifications (not decided yet),
  * `r` the page read text from the clipboard (waits for an answer),
- * `k` the page asked to lock the keyboard.
+ * `k` the page asked to lock the keyboard, `o` the page opened a window (0.14.0).
  */
-const UP_KINDS = ['w', 'W', 's', 'x', 'X', 't', 'n', 'r', 'k', 'd'] as const;
+const UP_KINDS = ['w', 'W', 's', 'x', 'X', 't', 'n', 'r', 'k', 'd', 'o'] as const;
 export type UpKind = (typeof UP_KINDS)[number];
 
 export interface UpMessage {

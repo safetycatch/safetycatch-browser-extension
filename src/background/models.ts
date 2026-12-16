@@ -442,6 +442,23 @@ export function fakeWindowModel(c: ModelContext, shown: string, site: string): W
   };
 }
 
+/**
+ * 0.14.0: a box drawn by the page with a padlock and an address bar over a frame from another site, where the
+ * address is not a well-known sign-in site. Less certain than a known sign-in address, so a banner.
+ */
+export function fakeWindowBannerModel(c: ModelContext, shown: string, site: string): WarningModel {
+  return {
+    ...base(c, 'lookalike', 'medium'),
+    kind: 'fake-window-banner',
+    layout: 'banner',
+    title: c.t('window_maybe_title'),
+    lead: [c.t('window_lead', { shown, site })],
+    sections: sections({ title: '', items: [c.t('window_do_drag')] }),
+    buttons: [{ id: 'ok', label: c.t('btn_got_it'), style: 'primary' }],
+    ruleIds: ['page.fake-window-unlisted'],
+  };
+}
+
 /** Pasting or dropping a sign-in address with a code into a website ("ConsentFix"). */
 /** `read` (0.8): the page reads the clipboard itself instead of waiting for a paste. */
 export function codePasteModel(c: ModelContext, site: string, read = false): WarningModel {

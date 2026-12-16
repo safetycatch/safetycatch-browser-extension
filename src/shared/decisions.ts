@@ -120,7 +120,11 @@ export type SupportUi = 'none' | 'banner' | 'interstitial';
  * (scare claim plus a number to call, not capped as an article). A page that has also taken
  * over the screen (full screen or pointer lock) gets the full-page warning.
  */
-export function decideSupportScam(page: CheckedLevel, isSupportScam: boolean, trapped: boolean): SupportUi {
+export function decideSupportScam(page: CheckedLevel, isSupportScam: boolean, trapped: boolean, scareWithoutNumber = false): SupportUi {
+  // 0.14.0: a page that holds the screen or the keyboard AND says the computer is infected or locked AND tells you
+  // not to close it or to run a fix is a scare page even without a number to call. Without the trap it stays quiet:
+  // news articles and antivirus sites use the same words.
+  if (trapped && scareWithoutNumber && atLeast(page, 'medium')) return 'interstitial';
   if (!isSupportScam || !atLeast(page, 'high')) return 'none';
   return trapped ? 'interstitial' : 'banner';
 }

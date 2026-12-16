@@ -483,6 +483,25 @@ export function installHooks(w: Any): void {
       },
     }).lock;
 
+  /**
+   * 0.14.0: window.open() is reported (the content script then knows that a short trip away was into the page's own
+   * window, see changedElsewhere), and a same-origin window it returns (about:blank) gets the same hooks as this one,
+   * like a new frame: a page could otherwise take a fresh clipboard function from it.
+   */
+  const makeOpen = (orig: Any): Any =>
+    ({
+      open(this: Any): Any {
+        if (!passive && up !== '') send('o', 0, '');
+        const opened = apply(orig, this, arguments as Any);
+        try {
+          if (opened) hookRealm(opened);
+        } catch {
+          // another origin, or already closed: its own content scripts guard it
+        }
+        return opened;
+      },
+    }).open;
+
   const hook = (proto: Any, name: string, make: (orig: Any) => Any, track: boolean): void => {
     if (!proto) return;
     const d = getDesc(proto, name);
@@ -577,6 +596,7 @@ export function installHooks(w: Any): void {
     hookFrameClass(r.HTMLObjectElement);
     hookFrameClass(r.HTMLEmbedElement);
     hook(r.Keyboard && r.Keyboard.prototype, 'lock', makeLock, own);
+    hook(r, 'open', makeOpen, own);
   };
 
   hookRealm(w);

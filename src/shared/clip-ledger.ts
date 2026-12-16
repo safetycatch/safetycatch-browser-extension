@@ -28,6 +28,39 @@ export interface ClipLedger {
   settle(): boolean;
 }
 
+/** A trip into a window the page opened, shorter than this, does not count as "copied elsewhere". */
+export const POPUP_TRIP_MS = 3000;
+
+export interface FocusFacts {
+  /** The document had focus when the browser reported the change. */
+  focused: boolean;
+  now: number;
+  lastFocus: number;
+  lastBlur: number;
+  /** The browser's own context menu was opened ("Copy link address"). */
+  lastMenu: number;
+  /** The page opened a window (window.open). */
+  lastPageOpen: number;
+}
+
+/**
+ * Was an unannounced clipboard change probably made by the person somewhere else (another window or program, or the
+ * browser's menu)? Then it is not the page's doing and is left alone.
+ *
+ * 0.14.0 (round-2 audit C11): a page could open a small window of its own, write the clipboard from there by a route
+ * that is not watched, and close it. Coming back to the page looked like "copied in another window". A short trip
+ * away (under {@link POPUP_TRIP_MS}) that began within a second of the page opening a window now counts as the
+ * page's own write.
+ */
+export function changedElsewhere(f: FocusFacts): boolean {
+  if (f.now - f.lastMenu < 30_000) return true;
+  const back = f.now - f.lastFocus < 1000;
+  if (f.focused && !back) return false;
+  const away = f.lastFocus - f.lastBlur;
+  const popupTrip = f.lastPageOpen > 0 && f.lastBlur > 0 && f.lastPageOpen >= f.lastBlur - 1000 && f.lastPageOpen <= f.now && (back ? away >= 0 && away < POPUP_TRIP_MS : f.now - f.lastBlur < POPUP_TRIP_MS);
+  return !popupTrip;
+}
+
 export function createClipLedger(): ClipLedger {
   const open: number[] = [];
   let waiting = 0;

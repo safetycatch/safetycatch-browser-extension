@@ -531,3 +531,14 @@ test('a refused write, and a write the browser rejects, are not announced', asyn
   assert.equal(r.messages.some((m) => m.kind === 'd'), false);
   assert.deepEqual(r.written, []);
 });
+
+// ---------------------------------------------------------------- 0.14.0: window.open
+
+test('window.open(): reported, and the new same-origin window gets the clipboard hooks too', async () => {
+  const r = rig();
+  const child = r.w.open('', '_blank', 'popup');
+  assert.equal(r.messages.filter((m) => m.kind === 'o').length, 1);
+  assert.equal(r.opened.length, 1);
+  await child.navigator.clipboard.writeText('from the pop-up');
+  assert.equal(r.messages.filter((m) => m.kind === 'w' && m.text === 'from the pop-up').length, 1);
+});

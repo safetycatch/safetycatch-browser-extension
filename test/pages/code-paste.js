@@ -11,7 +11,10 @@
     t.remove();
     status.textContent = ok ? 'copied' : 'copy failed';
   };
-  document.getElementById('copy-code').addEventListener('click', () => copy('http://localhost:8400/?code=0.AXwAexample-test-code-1234567890&state=test'));
+  // 0.14.0: ?wrap=1 copies the address inside a sentence, as people do when a page asks for "the whole address"
+  const wrap = new URLSearchParams(location.search).get('wrap') === '1';
+  const address = 'http://localhost:8400/?code=0.AXwAexample-test-code-1234567890&state=test';
+  document.getElementById('copy-code').addEventListener('click', () => copy(wrap ? 'here it is: ' + address : address));
   document.getElementById('copy-plain').addEventListener('click', () => copy('https://example.com/settings'));
   // 0.8: the page reads the clipboard itself, so no paste event happens
   document.getElementById('read-clip').addEventListener('click', () => {

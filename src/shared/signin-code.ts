@@ -26,6 +26,35 @@ export function isLoopbackHost(host: string): boolean {
 const CODE_LINK =
   /^https?:\/\/(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d{1,5})?\/\S*?[?&#](?:code|access_token|id_token)=[^&#\s]{8,}|^https:\/\/login\.microsoftonline\.com\/[^/\s]+\/oauth2\/nativeclient\S*?[?&#]code=[^&#\s]{8,}|^https:\/\/(?:insiders\.vscode\.dev\/redirect|vscode\.dev\/redirect|vscode-redirect\.azurewebsites\.net\/)\S*?[?&#]code=[^&#\s]{8,}/i;
 
+/**
+ * 0.14.0 (round-2 audit C8): the sign-in address with a code inside a longer text ("here it is: http://localhost...").
+ * Lure pages ask people to paste "the whole page address" and some people add words around it. Returns the address,
+ * or null. An ordinary link in a sentence is not one.
+ */
+export function findSignInCodeLink(text: string): string | null {
+  if (text.length < 20 || text.length > 8000) return null;
+  for (const raw of text.split(/\s+/)) {
+    const token = raw.replace(/^[("'<\[]+/, '').replace(/[)"'>\].,;:!?]+$/, '');
+    if (token.length >= 20 && CODE_LINK.test(token)) return token;
+  }
+  return null;
+}
+
+/** 0.14.0: an authorisation request that sends its result to a program on this computer (`redirect_uri` on loopback). */
+export function hasLoopbackRedirect(url: string): boolean {
+  try {
+    const u = new URL(url);
+    const params = new URLSearchParams(u.search);
+    for (const [k, v] of new URLSearchParams(u.hash.replace(/^#/, ''))) if (!params.has(k)) params.set(k, v);
+    const target = params.get('redirect_uri') ?? params.get('redirect_url') ?? '';
+    if (target === '') return false;
+    const r = new URL(target);
+    return (r.protocol === 'http:' || r.protocol === 'https:') && isLoopbackHost(r.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** True when the text is (only) a sign-in address that carries a code for a local app. */
 export function isSignInCodeLink(text: string): boolean {
   const t = text.trim();

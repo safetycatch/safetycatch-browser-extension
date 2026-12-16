@@ -26,7 +26,7 @@ import { isPlatformHint } from '../shared/platform-hints.ts';
 import { isDeviceUrlCandidate, looksRunnable } from '../shared/prefilter.ts';
 import { fakeWindowHost } from '../shared/drawn-window.ts';
 import { hasPushLure } from '../shared/push-lure.ts';
-import { isLoopbackHost, isSignInCodeLink } from '../shared/signin-code.ts';
+import { findSignInCodeLink, hasLoopbackRedirect, isLoopbackHost } from '../shared/signin-code.ts';
 import type { AckScope, AskPush, AuthReply, ClipboardReply, CodeRelayReply, ContentRequest, HandoutReply, LoginReply, PageReply, PageRequest, SecretsReply, PushReply, ShowPush, SupportReply, WindowReply, CodePasteReply } from '../shared/protocol.ts';
 import { applyManaged, importSettings, keepLocked, parseManaged, sanitizeHelper, sanitizeSettings, SETTINGS_KEY, type ManagedPolicy, type Settings } from '../shared/settings.ts';
 import { hostOf, isHttpUrl, originPath } from '../shared/sites.ts';
@@ -71,6 +71,8 @@ export interface CoreDeps {
   askInTop(tabId: number, push: AskPush): Promise<string | null>;
   /** Navigate a tab away from the current page. */
   leaveTab(tabId: number): Promise<boolean>;
+  /** 0.14.0: mute or unmute a tab. Resolves to whether the tab was muted before. */
+  setMuted?(tabId: number, muted: boolean): Promise<boolean>;
   /** Wait a little (used only while a navigation event may still be on its way). */
   sleep(ms: number): Promise<void>;
   /** Run a job soon, after the current event has been handled. */
@@ -83,6 +85,8 @@ export interface Sender {
   frameId: number;
   /** Address of the tab's top-level page. */
   tabUrl: string;
+  /** 0.14.0: address of the frame that asked (the same as `tabUrl` for the top frame). */
+  frameUrl?: string;
 }
 
 export interface DownloadItemLike {
@@ -369,9 +373,12 @@ export function createCore(deps: CoreDeps) {
 
   async function checkLogin(req: Extract<ContentRequest, { type: 'check-login' }>, sender: Sender): Promise<LoginReply> {
     const settings = await getSettings();
-    const url = sender.tabUrl;
-    if (!settings.modules.lookalike || !isHttpUrl(url) || isTrusted(settings, 'lookalike', url)) return { ui: 'none' };
-    const referrer = req.referrer || nav.referrerCandidates(await navFor(sender), sender.tabId, url)[0];
+    // 0.14.0 (round-2 audit C4): a sign-in form inside a frame is judged by the frame's own address; the page
+    // around it is where it was found. Trusting the page around it also quiets its frames.
+    const framed = req.frame === true && sender.frameId !== 0 && isHttpUrl(sender.frameUrl);
+    const url = framed ? (sender.frameUrl as string) : sender.tabUrl;
+    if (!settings.modules.lookalike || !isHttpUrl(url) || isTrusted(settings, 'lookalike', url, framed ? sender.tabUrl : undefined)) return { ui: 'none' };
+    const referrer = framed ? (isHttpUrl(sender.tabUrl) ? sender.tabUrl : '') : req.referrer || nav.referrerCandidates(await navFor(sender), sender.tabId, url)[0];
     const verdict = safe(() => engine.analyzeUrl(url, { pageTitle: req.title, pageText: req.pageText, hasPasswordField: true, referrer }));
     let ui = decideLogin(levelOf(verdict), verdict?.findings[0]?.severity ?? 'safe');
     if (ui === 'none' || !verdict) return { ui: 'none' };
@@ -425,7 +432,15 @@ export function createCore(deps: CoreDeps) {
     }
     let arrival = nav.arrival(state, sender.tabId);
     if (arrival === 'external' && isHttpUrl(req.referrer)) arrival = 'link';
-    const decision = decideAuth(levelOf(best), flow, arrival);
+    let decision = decideAuth(levelOf(best), flow, arrival);
+    // 0.14.0 (round-2 audit C8, ConsentFix lure side): an app-approval page whose result goes to a program on this
+    // computer, reached by a link from a website. A local tool opens such pages itself, in a new tab with no page
+    // before it; a website that sends you there wants you to copy the result back to it.
+    const site = candidates.map((c) => hostOf(c) ?? '').find((h) => h !== '' && !isLoopbackHost(h));
+    if (flow === 'oauth-consent' && site && decision.ui !== 'interstitial' && hasLoopbackRedirect(url)) {
+      decision = { ui: 'interstitial', level: 'high', raised: true };
+      if (from === '') from = site;
+    }
     if (decision.ui === 'none' || !best || flow === 'none' || flow === 'impersonation') return { ui: 'none' };
     let ui = decision.ui;
     if (ui === 'interstitial' && (await isAcked(ackKey(sender, 'auth')))) ui = 'banner';
@@ -481,6 +496,35 @@ export function createCore(deps: CoreDeps) {
     return { ui, model };
   }
 
+  /**
+   * 0.14.0: fake support pages play a looping alarm or a voice. The tab is muted while the full-page warning is shown
+   * and unmuted on "continue", on "leave" and when the tab moves on to another site, but only when SafetyCatch muted
+   * it (a tab the person muted stays muted). The session value is the site that was muted ('' = none).
+   */
+  const muteKey = (tabId: number): string => `muted|${tabId}`;
+  async function muteTab(on: boolean, sender: Sender): Promise<boolean> {
+    if (sender.frameId !== 0 || !deps.setMuted) return false;
+    try {
+      if (on) {
+        if (!(await getSettings()).modules.supportScam) return false;
+        const was = await deps.setMuted(sender.tabId, true);
+        if (!was) await deps.session.set(muteKey(sender.tabId), siteName(sender.tabUrl) || '?');
+        return true;
+      }
+      return await unmuteTab(sender.tabId);
+    } catch {
+      return false;
+    }
+  }
+  async function unmuteTab(tabId: number, unlessSite?: string): Promise<boolean> {
+    if (!deps.setMuted) return false;
+    const site = await deps.session.get(muteKey(tabId)).catch(() => undefined);
+    if (typeof site !== 'string' || site === '' || (unlessSite !== undefined && site === unlessSite)) return false;
+    await deps.session.set(muteKey(tabId), '');
+    await deps.setMuted(tabId, false);
+    return true;
+  }
+
   async function checkSupport(req: Extract<ContentRequest, { type: 'check-support' }>, sender: Sender): Promise<SupportReply> {
     const settings = await getSettings();
     const url = sender.tabUrl;
@@ -488,7 +532,9 @@ export function createCore(deps: CoreDeps) {
     const page = safe(() => engine.analyzePageText(req.pageText, { url }));
     if (!page) return { ui: 'none' };
     const isSupportScam = page.findings.some((f) => f.ruleId === 'page.combo.support-scam');
-    let ui = decideSupportScam(levelOf(page), isSupportScam, req.trapped);
+    const has = (id: string): boolean => page.findings.some((f) => f.ruleId === id);
+    const scareWithoutNumber = has('page.scare-alert') && (has('page.dont-close') || has('page.fix-error'));
+    let ui = decideSupportScam(levelOf(page), isSupportScam, req.trapped, scareWithoutNumber);
     if (ui === 'none') return { ui };
     if (ui === 'interstitial' && (await isAcked(ackKey(sender, 'support')))) ui = 'banner';
     const c = await context();
@@ -531,14 +577,24 @@ export function createCore(deps: CoreDeps) {
     const settings = await getSettings();
     const url = sender.tabUrl;
     if (!settings.modules.lookalike || sender.frameId !== 0 || !isHttpUrl(url) || isTrusted(settings, 'lookalike', url)) return { ui: 'none' };
-    // Checked again here: the shown address must be a known sign-in site that is not this page's site.
+    // Checked again here: the shown address must not be this page's site (0.14.0: by the engine's registrable
+    // domain, so "accounts.google.co.uk" on a google.co.uk page is quiet too).
     const host = hostOf(url) ?? '';
-    const shown = fakeWindowHost([req.shown], host);
-    if (!shown) return { ui: 'none' };
+    const shownText = req.shown.trim().replace(/^[\u{1F512}\u{1F510}\s]+/u, '');
+    const shownHost = hostOf(/^https?:\/\//i.test(shownText) ? shownText : `https://${shownText}`) ?? '';
+    const site = (h: string): string => safe(() => engine.registrableDomain(h)) ?? h;
+    if (shownHost === '' || site(shownHost) === site(host)) return { ui: 'none' };
     const c = await context();
-    const model = models.fakeWindowModel(c, shown, host);
+    const listed = fakeWindowHost([req.shown], host) ?? fakeWindowHost([shownHost], host);
+    if (listed && req.listed !== false) {
+      const model = models.fakeWindowModel(c, listed, host);
+      void record(url, 'lookalike', model.level, model.ruleIds, 'warned');
+      return { ui: 'modal', model };
+    }
+    if (req.listed !== false || !shownHost.includes('.')) return { ui: 'none' };
+    const model = models.fakeWindowBannerModel(c, shownHost, host);
     void record(url, 'lookalike', model.level, model.ruleIds, 'warned');
-    return { ui: 'modal', model };
+    return { ui: 'banner', model };
   }
 
   async function checkCodePaste(req: Extract<ContentRequest, { type: 'check-code-paste' }>, sender: Sender): Promise<CodePasteReply> {
@@ -546,7 +602,7 @@ export function createCore(deps: CoreDeps) {
     const url = sender.tabUrl;
     if (!settings.modules.authFlow || !isHttpUrl(url) || isTrusted(settings, 'authFlow', url)) return { action: 'allow' };
     const host = hostOf(url) ?? '';
-    if (!isSignInCodeLink(req.text) || isLoopbackHost(host)) return { action: 'allow' };
+    if (findSignInCodeLink(req.text) === null || isLoopbackHost(host)) return { action: 'allow' };
     const c = await context();
     const model = models.codePasteModel(c, host, req.read === true);
     void record(url, 'authFlow', model.level, model.ruleIds, 'warned');
@@ -598,8 +654,14 @@ export function createCore(deps: CoreDeps) {
       case 'ack':
         await setAck(ackKey(sender, req.scope));
         return { ok: true };
-      case 'leave':
-        return { ok: await deps.leaveTab(sender.tabId).catch(() => false) };
+      case 'mute':
+        return { ok: await muteTab(req.on, sender) };
+      case 'leave': {
+        const ok = await deps.leaveTab(sender.tabId).catch(() => false);
+        // the scare page is gone: give the tab its sound back for whatever the person opens next
+        if (sender.frameId === 0) await unmuteTab(sender.tabId).catch(() => false);
+        return { ok };
+      }
       case 'ask-top':
         if (sender.frameId === 0) return { id: null };
         return { id: await deps.askInTop(sender.tabId, { type: 'ask', model: req.model }).catch(() => null) };
@@ -784,6 +846,8 @@ export function createCore(deps: CoreDeps) {
     navBefore: (tabId: number, url: string) => updateNav((s) => nav.beforeNavigate(s, tabId, url, deps.now())),
     navCommitted: (tabId: number, url: string, type: string | undefined, qualifiers: readonly string[] | undefined) => {
       warmIfPlatform(url);
+      // 0.14.0: a tab muted on a scare page that moves on to another site gets its sound back
+      void unmuteTab(tabId, siteName(url)).catch(() => false);
       return updateNav((s) => nav.committed(s, tabId, url, type, qualifiers, deps.now()));
     },
     navCreated: (sourceTabId: number, tabId: number) => updateNav((s) => nav.createdTarget(s, sourceTabId, tabId, deps.now())),

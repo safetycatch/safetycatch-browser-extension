@@ -256,5 +256,6 @@
   "welcome_helper_title": "Someone to ask (optional)",
   "welcome_helper_body": "Type the name of someone you trust, such as a family member. Full-page warnings will suggest asking them before you go on. The name stays on this computer.",
   "welcome_more": "More family safety settings",
-  "welcome_done": "Done"
+  "welcome_done": "Done",
+  "window_maybe_title": "This sign-in box may be fake"
 }

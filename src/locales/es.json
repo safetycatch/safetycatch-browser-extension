@@ -257,5 +257,6 @@
   "welcome_helper_title": "Alguien a quien preguntar (opcional)",
   "welcome_helper_body": "Escribe el nombre de alguien de confianza, por ejemplo un familiar. Los avisos a página completa te sugerirán preguntarle antes de seguir. El nombre se queda en este ordenador.",
   "welcome_more": "Más ajustes de seguridad familiar",
-  "welcome_done": "Listo"
+  "welcome_done": "Listo",
+  "window_maybe_title": "Este recuadro de inicio de sesión puede ser falso"
 }

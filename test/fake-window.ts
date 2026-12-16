@@ -59,6 +59,8 @@ export interface FakeWindow {
   notify: { permission: string; requests: number; subscribes: number };
   /** How often the "browser" was asked to lock the keyboard. */
   keyboard: { locks: number };
+  /** 0.14.0: windows opened with window.open (each a fresh fake realm). */
+  opened: FakeWindow[];
 }
 
 export function makeFakeWindow(): FakeWindow {
@@ -173,6 +175,12 @@ export function makeFakeWindow(): FakeWindow {
   const clipboard = new Clipboard();
   const document = new Document();
   w.navigator = { clipboard, keyboard: new Keyboard() };
+  const opened: FakeWindow[] = [];
+  w.open = function open(): Any {
+    const child = makeFakeWindow();
+    opened.push(child);
+    return child.w;
+  };
   w.document = document;
-  return { w, written, executed, data, document, clipboard, newItem: (text, type = 'text/plain') => new ClipboardItem(text, type), newDataTransfer: () => new DataTransfer(), newItemList: () => new DataTransferItemList(), target, notify, keyboard };
+  return { w, written, executed, data, document, clipboard, newItem: (text, type = 'text/plain') => new ClipboardItem(text, type), newDataTransfer: () => new DataTransfer(), newItemList: () => new DataTransferItemList(), target, notify, keyboard, opened };
 }
