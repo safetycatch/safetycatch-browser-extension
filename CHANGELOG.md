@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-16
+
+### Changed
+
+- Built with engine 0.1.34 (`1a7c37d`). What changes in the browser: the paste guard now catches a download piped into a shell when the shell or downloader name is split by an empty quote pair, partly quoted, written with a backslash inside it, or given as a `?` pattern after the pipe, and PowerShell command names built from letters picked out of a string; look-alike sign-in addresses written with small-capital letters (for example a small-capital first letter in a bank or shop name) are judged as look-alikes of that brand; a short fake-check page that names ClickFix itself and carries a dangerous command is no longer held at medium. The engine's honest-command false alarms on its benchmark are unchanged (54 of 21,102 on the test split).
+
 ## [0.14.0] - 2026-12-16
 
 Five open items from the second audit (C4, C5, C7, C8, C11 in the round-2 browser-extension notes).
