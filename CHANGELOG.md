@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-17
+
+### Changed
+
+- Built with detection engine 0.1.37 (`engine.lock.json` pins commit `a471234`). What changes in the extension: a message with more than 5 links still gets the device-code and consent-link checks on every link (up to 200; beyond that the verdict says it is incomplete instead of "safe"); a code-relay lure ("enter this code in ...") posted on a brand page anyone can write to (Google Groups, Google Translate proxies, GitHub, Telegram, Facebook, LinkedIn and YouTube posts, and others) is no longer dropped as the brand's own page; a fake installer on a GitHub release is "official" only from the maker's own repository; every command-looking line on a long page is checked (in chunks), not only the first ones; a command that fetches from an unlisted host next to an official installer URL is no longer passed as official; up to 12 encoded payloads in one command are decoded.
+
 ## [0.16.2] - 2026-12-17
 
 ### Fixed
