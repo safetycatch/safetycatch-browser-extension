@@ -27,6 +27,7 @@ jobs:
       - name: Read the pinned engine commit
         id: engine
         working-directory: safetycatch-browser-extension
+        shell: bash
         run: |
           commit="$(jq -r .commit engine.lock.json)"
           if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
@@ -73,6 +74,7 @@ jobs:
       - name: Read the pinned engine commit
         id: engine
         working-directory: safetycatch-browser-extension
+        shell: bash
         run: |
           commit="$(jq -r .commit engine.lock.json)"
           if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
