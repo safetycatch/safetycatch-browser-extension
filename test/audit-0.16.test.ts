@@ -31,10 +31,12 @@ test('EXT-F1: once the budget is spent, programmatic and hijacked writes are ref
   assert.equal(decidePaste({ command: 'low', page: 'low', source: 'programmatic', runnable: false, budgetSpent: true }), 'allow');
 });
 
-test('EXT-F1: the content script refuses writes past the budget without touching the clipboard', () => {
+// 0.16.2: the source-text check that stood here asserted the 0.16.0 branch that left an already-written
+// refusal on the clipboard (review EXT-F1). The behaviour is now tested in test/audit-0.16.2.test.ts.
+test('EXT-F1: the content script decides through the tested paste-flow module', () => {
   const src = readFileSync(new URL('../src/content/isolated.ts', import.meta.url), 'utf8');
-  assert.match(src, /budgetSpent = !inBudget && text !== ''/, 'the empty backstop check never counts as a write to refuse');
-  assert.match(src, /return \{ action, model: null, note: '', shownInTop: false \}/, 'no note is written over the clipboard');
+  assert.match(src, /planLocal\(\{ text, source, inBudget,/);
+  assert.match(src, /guardWrite\(m\.text, 'programmatic', 'gate'\)/, 'only the writeText gate is a gate');
 });
 
 test('F10: the rate limiter allows 30 checks a minute and recovers', () => {
@@ -82,7 +84,7 @@ test('F4: a replaced warning gets its safe answer, never "continue anyway"', () 
   assert.equal(safeDefaultButton({ buttons: [b('anyway', 'hold')] }), null);
   const ui = readFileSync(new URL('../src/content/ui.ts', import.meta.url), 'utf8');
   assert.match(ui, /const replaced = modal;\s*closeModal\(\);/);
-  assert.match(ui, /replaced\.onButton\(id\)/);
+  assert.match(ui, /answerReplaced\(replaced\)/, 'behaviour tested in audit-0.16.2');
 });
 
 test('F2: an imported settings file cannot change what a policy fixes', async () => {

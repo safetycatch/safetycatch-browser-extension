@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-17
+
+### Fixed
+
+- **Writes already on the clipboard were left there once the check budget was spent (review of 0.16.0, EXT-F1).** 0.16.0 refused further command-shaped writes "without touching the clipboard". That is right for a page's `writeText` call, which waits for our answer, but not for copies that are already on the clipboard when they are judged: a page's copy or cut handler, `execCommand('copy')` and `setData` in a copy handler. Those were neither cleared nor warned about in 0.16.0 and 0.16.1. Now such a write is taken off the clipboard again, with the full paste warning when it looks like a command (as before 0.16.0) and the "could not check" notice otherwise. The 0.16.0 entry below said "every copy the page rewrote is refused"; that was not true until this release.
+
+### Changed
+
+- The content script's clipboard decisions (what to do when a check could not run, and how to carry out an outcome) and the answer given to a replaced full-page warning moved into a module without the page (`src/shared/paste-flow.ts`), so they are tested by behaviour (`test/audit-0.16.2.test.ts`, 7 tests). Two 0.16.0 tests that only matched the source text were replaced; one of them asserted the faulty branch above.
+- `pnpm run check:docs` also fails when the README's status line names another version than package.json.
+- `BROWSER=edge` and `BROWSER=chrome` choose the smoke-test browser by name (AGENTS.md already said so; only a path worked).
+- ROADMAP: milestones no longer framed around 0.1 and 0.2; the browser-policy item that shipped in 0.7.0 was removed; engine requests point to the engine's roadmap.
+
 ## [0.16.1] - 2026-12-17
 
 ### Changed

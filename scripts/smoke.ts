@@ -14,7 +14,7 @@
 //
 // Recent Chrome ignores --load-extension, so the extension is installed with
 // the protocol command Extensions.loadUnpacked (needs --remote-debugging-pipe
-// and --enable-unsafe-extension-debugging). Set BROWSER=/path/to/browser to
+// and --enable-unsafe-extension-debugging). Set BROWSER=edge, BROWSER=chrome or BROWSER=/path/to/browser to
 // choose a browser. Every host name except localhost is made unresolvable, so
 // the test cannot reach the internet.
 
@@ -61,6 +61,14 @@ const PASTE_HOST = 'free-tools.example';
 let pagesPort = 0;
 const PLATFORM_HOSTS = ['safetycatch-test.weebly.com', 'safetycatch-test.wixsite.com', 'safetycatch-test.blogspot.com'];
 
+/** `BROWSER=edge` / `BROWSER=chrome` pick a browser by name instead of by path. */
+function browserByName(value: string): RegExp | null {
+  const v = value.trim().toLowerCase();
+  if (v === 'edge' || v === 'msedge') return /msedge|microsoft[- ]edge/i;
+  if (v === 'chrome' || v === 'google-chrome') return /chrome(\.exe)?$|google-chrome$|Google Chrome$/i;
+  return null;
+}
+
 function browsers(): string[] {
   const candidates = [
     process.env['BROWSER'] ?? '',
@@ -76,8 +84,11 @@ function browsers(): string[] {
     '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   ];
   const chosen = process.env['BROWSER'] ?? '';
-  if (chosen !== '') return existsSync(chosen) ? [chosen] : []; // an explicit choice is used alone, without falling back
-  return candidates.filter((c, i) => c !== '' && candidates.indexOf(c) === i && existsSync(c));
+  const installed = candidates.filter((c, i) => c !== '' && candidates.indexOf(c) === i && existsSync(c));
+  const named = browserByName(chosen);
+  if (named !== null) return installed.filter((c) => named.test(c)); // BROWSER=edge or BROWSER=chrome: that browser's usual install places
+  if (chosen !== '') return existsSync(chosen) ? [chosen] : []; // an explicit path is used alone, without falling back
+  return installed;
 }
 
 interface Message {
@@ -556,7 +567,7 @@ async function measureBusy(l: Launched, port: number, runs: number, seconds: num
 async function main(): Promise<void> {
   if (!existsSync(join(extensionDir, 'manifest.json'))) throw new Error('Run `npm run build` first');
   const found = browsers();
-  if (found.length === 0) throw new Error('No Chrome or Edge found. Set BROWSER=/path/to/browser');
+  if (found.length === 0) throw new Error('No Chrome or Edge found. Set BROWSER=edge, BROWSER=chrome or BROWSER=/path/to/browser');
   const removed = removeLeftovers(PREFIX, found[0] as string);
   if (removed > 0) console.log(`Removed ${removed} leftover smoke-test folder(s) from an earlier run.`);
   const pages = await startPages(0);

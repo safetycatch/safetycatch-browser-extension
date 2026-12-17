@@ -19,7 +19,7 @@ node --run knip                              # unused files, exports, dependenci
 pnpm run build                               # dist/chrome, dist/firefox and the zips; fails over a size budget or on a banned API in a bundle
 pnpm run check:docs                          # CHANGELOG has the package version, SECURITY.md names the current line, links stay inside the repo
 pnpm run check                               # all of the above except knip; CI runs it on Linux and Windows, Node 22 and 24
-pnpm run smoke                               # real-browser test in headless Chrome or Edge (BROWSER=edge)
+pnpm run smoke                               # real-browser test in headless Chrome or Edge (BROWSER=edge, BROWSER=chrome or a path)
 pnpm run smoke -- --only=<text>              # only the groups whose name contains the text, e.g. --only=paste, --only=sign-in, --only=support
 ```
 

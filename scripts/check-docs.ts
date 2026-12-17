@@ -5,7 +5,8 @@
 //   1. the version in package.json has a heading in CHANGELOG.md ("## [0.16.0]");
 //   2. SECURITY.md names the current minor line as supported ("0.16.x");
 //   3. every relative link in the repository's Markdown files points to a file or folder that exists
-//      inside this repository (each tool is its own GitHub repository, so "../" links break there).
+//      inside this repository (each tool is its own GitHub repository, so "../" links break there);
+//   4. the README's "**Status:**" line starts with the version in package.json.
 // Links to web addresses and in-page anchors are not followed.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -40,6 +41,12 @@ export function relativeLinks(markdown: string): string[] {
   return out;
 }
 
+/** The version at the start of the README's "**Status:**" line, or null when there is none. */
+export function readmeStatusVersion(readme: string): string | null {
+  const m = /^- \*\*Status:\*\*\s*v?(\d+\.\d+\.\d+)/m.exec(readme) ?? /^\*\*Status:\*\*\s*v?(\d+\.\d+\.\d+)/m.exec(readme);
+  return m ? (m[1] as string) : null;
+}
+
 /** Problems found in one repository; an empty list means the docs pass. */
 export function docProblems(root: string): string[] {
   const problems: string[] = [];
@@ -49,6 +56,9 @@ export function docProblems(root: string): string[] {
   if (!changelog.includes(`## [${pkg.version}]`)) problems.push(`CHANGELOG.md has no "## [${pkg.version}]" heading for the version in package.json`);
   const security = readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   if (!security.includes(`${major}.${minor}.x`)) problems.push(`SECURITY.md does not name ${major}.${minor}.x as supported`);
+  const status = readmeStatusVersion(readFileSync(path.join(root, 'README.md'), 'utf8'));
+  if (status === null) problems.push('README.md has no "**Status:** <version>" line');
+  else if (status !== pkg.version) problems.push(`README.md says "Status: ${status}" but package.json is ${pkg.version}`);
   for (const file of markdownFiles(root)) {
     for (const link of relativeLinks(readFileSync(file, 'utf8'))) {
       const clean = decodeURIComponent(link.split('#')[0] as string);

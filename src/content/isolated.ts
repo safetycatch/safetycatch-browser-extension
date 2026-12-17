@@ -18,12 +18,13 @@
 
 import type { UpMessage } from '../shared/channel.ts';
 import { copyCandidates, newCopyContext, type CopyContext } from '../shared/copytrack.ts';
-import { decidePaste, type LoginUi, type PasteAction, type PasteSource } from '../shared/decisions.ts';
+import { type LoginUi, type PasteAction, type PasteSource } from '../shared/decisions.ts';
 import { changedElsewhere, createClipLedger, LATE_MS } from '../shared/clip-ledger.ts';
 import type { RiskLevel } from '../shared/levels.ts';
 import { parseModel, type WarningModel } from '../shared/model.ts';
 import type { ModuleId } from '../shared/modules.ts';
 import { isPlatformHint } from '../shared/platform-hints.ts';
+import { planAct, planLocal, type WriteStage } from '../shared/paste-flow.ts';
 import { hasInstructionHint, hasScareHint, isAuthUrlCandidate, findDeviceAddress, isDeviceUrlCandidate, looksRunnable, mightHoldSecret, needsCommandCheck } from '../shared/prefilter.ts';
 import { looksLikeUserCode } from '../shared/user-code.ts';
 import { judgeDrawnWindow } from '../shared/drawn-window.ts';
@@ -403,36 +404,33 @@ function underRateLimit(): boolean {
   return takeCheck(Date.now());
 }
 
-async function evaluate(text: string, source: PasteSource, evaded = false): Promise<Outcome> {
+async function evaluate(text: string, source: PasteSource, evaded = false, stage: WriteStage = 'written'): Promise<Outcome> {
   let reply: ClipboardReply | null = null;
   const inBudget = underRateLimit();
   if (inBudget) reply = await ask<ClipboardReply>({ type: 'check-clipboard', text: fit(text), pageText: pageText(LIMITS.pageText), source, tampered: tampered || evaded }, COPY_TIMEOUT_MS);
   if (reply && (reply.action === 'allow' || reply.action === 'notice' || reply.action === 'block' || reply.action === 'unchecked')) {
     return { action: reply.action, model: parseModel(reply.model), note: typeof reply.note === 'string' && reply.note ? reply.note : local('clipboard_note'), shownInTop: reply.shownInTop === true };
   }
-  // Could not check. Decide locally and never call it safe.
-  const budgetSpent = !inBudget && text !== '';
-  const action = decidePaste({ command: 'unknown', page: 'unknown', source, runnable: looksRunnable(text), tampered: tampered || evaded, budgetSpent });
-  if (budgetSpent && action === 'block') {
-    // The page spent the check budget: refuse the write without touching the clipboard, and say once in a while that it was not checked.
+  // Could not check (no answer, or this frame spent its check budget). Decide locally and never call it safe.
+  const plan = planLocal({ text, source, inBudget, runnable: looksRunnable(text), tampered: tampered || evaded, stage });
+  if (plan.budgetNotice) {
     const notice = localModel('unchecked');
     if (notice) showNotice(notice);
-    return { action, model: null, note: '', shownInTop: false };
   }
-  const model = action === 'block' ? localModel('paste-block', text) : action === 'unchecked' ? localModel('unchecked') : null;
-  return { action, model, note: local('clipboard_note'), shownInTop: false };
+  const model = plan.model === 'paste-block' ? localModel('paste-block', text) : plan.model === 'unchecked' ? localModel('unchecked') : null;
+  return { action: plan.action, model, note: plan.clear ? local('clipboard_note') : '', shownInTop: false };
 }
 
 /** Check text that a page put (or wants to put) on the clipboard, and act on the result. */
-async function guardWrite(text: string, source: PasteSource): Promise<PasteAction> {
+async function guardWrite(text: string, source: PasteSource, stage: WriteStage = 'written'): Promise<PasteAction> {
   if (!stillAlive() || approved.has(text)) return 'allow';
   loadSettings(); // family strict mode for warnings built here
-  const key = `${source}\n${text}`;
+  const key = `${stage}\n${source}\n${text}`;
   const now = Date.now();
   for (const [k, old] of recent) if (now - old.at > 5000) recent.delete(k); // copied text is not kept longer than needed
   let entry = recent.get(key);
   if (!entry) {
-    entry = { at: now, outcome: evaluate(text, source) };
+    entry = { at: now, outcome: evaluate(text, source, false, stage) };
     recent.set(key, entry);
     if (recent.size > 8) recent.delete(recent.keys().next().value as string);
   }
@@ -443,12 +441,10 @@ async function guardWrite(text: string, source: PasteSource): Promise<PasteActio
 
 /** Carry out a decision: replace the clipboard and show the warning, or show the small notice. */
 async function act(o: Outcome, text: string): Promise<void> {
-  if (o.action === 'block') {
-    const cleared = o.note !== '' && (await writeClipboard(o.note));
-    if (o.model && !o.shownInTop) presentBlock(o.model, text, o.note, cleared);
-  } else if ((o.action === 'notice' || o.action === 'unchecked') && o.model && !o.shownInTop) {
-    showNotice(o.model);
-  }
+  const plan = planAct({ action: o.action, hasModel: o.model !== null, note: o.note, shownInTop: o.shownInTop });
+  const cleared = plan.clear && (await writeClipboard(o.note));
+  if (plan.showBlock && o.model) presentBlock(o.model, text, o.note, cleared);
+  if (plan.showNotice && o.model) showNotice(o.model);
 }
 
 /** The page swapped our hooks for pristine browser functions: look at what the page tells people to do. */
@@ -585,7 +581,7 @@ function onUp(m: UpMessage): void {
         channel?.reply(m.id, true); // answered during the page's own call: nothing is delayed
         return;
       }
-      void guardWrite(m.text, 'programmatic').then(
+      void guardWrite(m.text, 'programmatic', 'gate').then(
         (action) => channel?.reply(m.id, action !== 'block'),
         // An error of our own is "could not check": refuse what looks like a command, let the rest through.
         () => channel?.reply(m.id, !looksRunnable(m.text)),

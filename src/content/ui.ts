@@ -19,7 +19,8 @@
 
 import { HOLD_MS, holdComplete, holdStart, phraseMatches, type HoldState } from '../shared/friction.ts';
 import type { RiskLevel } from '../shared/levels.ts';
-import { safeDefaultButton, type ButtonId, type ModelButton, type WarningModel } from '../shared/model.ts';
+import { answerReplaced } from '../shared/paste-flow.ts';
+import { type ButtonId, type ModelButton, type WarningModel } from '../shared/model.ts';
 
 export interface ModalHandle {
   /** Paste warnings: show whether the clipboard could be cleared. */
@@ -565,16 +566,7 @@ export function createUi(w: Window, doc: Document): Ui {
         state.visible = undefined;
       }
     }
-    if (replaced) {
-      const id = safeDefaultButton(replaced.model);
-      if (id !== null) {
-        try {
-          replaced.onButton(id);
-        } catch {
-          // the old warning's own handler failed: the new warning is already shown
-        }
-      }
-    }
+    answerReplaced(replaced);
     return handle;
   };
 

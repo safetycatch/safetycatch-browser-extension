@@ -1,8 +1,8 @@
 # Roadmap
 
-Where safetycatch-browser-extension goes after 0.1.0. Order within a section is the intended order of work. Nothing here is a promise.
+Where safetycatch-browser-extension goes after 0.16. Order within a section is the intended order of work. Nothing here is a promise. What has shipped is in the [CHANGELOG](CHANGELOG.md).
 
-## Before a first store release (0.2)
+## Before the first store release
 
 1. **Run and fix the Firefox build.** Walk `docs/MANUAL_TEST.md` in Firefox 128+ and ESR; check `adoptedStyleSheets` in content scripts, the popover top layer, `clipboardWrite` from the content script and the event-page lifecycle. Add Firefox to the smoke test (WebDriver BiDi or `web-ext run`).
 2. **False-positive crawl harness.** A script that drives the built extension over a list of popular sites (documentation sites, package registries, code hosts, banks' real sign-in pages, webmail, AI chats) and their copy buttons, and records every warning. Target: **warnings on fewer than 1 % of popular sites**, zero full-page warnings on real brand sign-in pages. Results feed the engine's false-positive corpus. Run it before every release.
@@ -55,10 +55,9 @@ Where safetycatch-browser-extension goes after 0.1.0. Order within a section is 
 - A leaner script for sub-frames (clipboard watcher only) with the warning UI and the top-frame checks loaded only where they are needed, to cut the per-frame start-up cost.
 - Work with the engine on its cold start: the page-text analyzer takes a second or more on first use after the worker wakes.
 - Safari (WebExtensions on macOS and iOS) feasibility study; mobile Firefox for Android.
-- Enterprise policy support (`storage.managed`): force protections on, pre-set trusted sites, hide the "trust this site" control.
 
-## Ideas noted while building 0.1
+## Ideas noted while building
 
-- The engine could expose two small things that the extension currently works around: the official domain of the brand named in a `url.brand-impersonation` finding, and a redaction mode limited to medium-and-worse findings.
+- Requests to the detection engine are tracked in the suite's [engine feedback archive](https://github.com/safetycatch/safetycatch/blob/main/docs/archive/ENGINE-FEEDBACK.md) and the engine's own [roadmap](https://github.com/safetycatch/safetycatch-engine/blob/main/ROADMAP.md).
 - The same hooks and warning UI could serve a **desktop clipboard guard** hand-off: when the companion desktop tool is installed, tell it which site wrote the clipboard so that it can warn at paste time in the terminal.
 - A **"panic clear"** toolbar action that empties the clipboard and closes the tab in one step.
