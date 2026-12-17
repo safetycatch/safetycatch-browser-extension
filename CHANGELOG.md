@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.16.4] - 2026-12-17
+
+### Changed
+
+- Built with detection engine 0.1.38 (`engine.lock.json` pins its commit). What changes in the extension: every link in a message gets the full check (up to 200), and a message with more than 200 links gets a medium warning, "Too many links to check", instead of a verdict on the first ones only; more pages that anyone can write on a brand host count as user content (Google AMP and Maps contributions, Colab notebooks, LinkedIn profiles and company pages, X/Twitter profiles, YouTube posts and channels); a download is "official" only from the maker's own site or its project path on SourceForge, or as a release file of the maker's GitHub repository, never from a host anyone can publish on; every host a command fetches from must be a listed installer address.
+
 ## [0.16.3] - 2026-12-17
 
 ### Changed

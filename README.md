@@ -5,7 +5,7 @@ A browser extension (Chrome and Edge first, Firefox build included) that guards 
 Blocklists miss new scam sites because attackers change addresses every few hours. The step they need from you does not change. SafetyCatch watches for that step, on your device, and explains in plain language what happened, why it is risky and what to do next.
 
 - **Who it is for:** anyone who uses a browser, including people who are not technical.
-- **Status:** 0.16.3, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 158 and Edge 158 (automated checks in Chrome 158, run group by group for 0.16.0; the paste-guard and benign-copy groups again for 0.16.2; seven groups (paste guard, benign copy, risky download, code-sharing scam, device code, look-alike sign-in, platform lure: 70 checks) again for 0.16.3; Edge was last run for 0.8.0 and did not start the extension on the test PC on 17 December 2026, with an Edge 159 update pending); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
+- **Status:** 0.16.4, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 158 and Edge 158 (automated checks in Chrome 158, run group by group for 0.16.0; the paste-guard and benign-copy groups again for 0.16.2; the paste-guard groups, benign copy, look-alike sign-in, risky download, device code, code-sharing scam, platform lure and sign-in address paste (82 checks) again for 0.16.4; Edge was last run for 0.8.0 and did not start the extension on the test PC on 17 December 2026, with an Edge 159 update pending); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
 - Part of the SafetyCatch suite; detection comes from the shared [safetycatch-engine](https://github.com/safetycatch/safetycatch-engine).
 
 > "SafetyCatch" is a working name.
@@ -181,7 +181,7 @@ Be clear about what this does **not** do.
 
 | Package | Version | License | Why |
 |---|---|---|---|
-| [safetycatch-engine](https://github.com/safetycatch/safetycatch-engine) | 0.1.37, pinned in `engine.lock.json` (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.4 (MIT) with Public Suffix List data (MPL-2.0) |
+| [safetycatch-engine](https://github.com/safetycatch/safetycatch-engine) | 0.1.38, pinned in `engine.lock.json` (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.4 (MIT) with Public Suffix List data (MPL-2.0) |
 
 No other runtime dependency. Development only: `typescript` 7.0.2, `esbuild` 0.28.2, `@types/node` 24.19.4. The zip writer, icon generator, DevTools-protocol client, WebExtension type declarations and test shim are written in this repository to avoid further packages. `pnpm audit --prod`: 0 vulnerabilities (2026-11-26).
 
