@@ -181,7 +181,7 @@ Be clear about what this does **not** do.
 
 | Package | Version | License | Why |
 |---|---|---|---|
-| [safetycatch-engine](https://github.com/safetycatch/safetycatch-engine) | 0.1.35, pinned in `engine.lock.json` (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.4 (MIT) with Public Suffix List data (MPL-2.0) |
+| [safetycatch-engine](https://github.com/safetycatch/safetycatch-engine) | 0.1.36, pinned in `engine.lock.json` (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.4 (MIT) with Public Suffix List data (MPL-2.0) |
 
 No other runtime dependency. Development only: `typescript` 7.0.2, `esbuild` 0.28.2, `@types/node` 24.19.4. The zip writer, icon generator, DevTools-protocol client, WebExtension type declarations and test shim are written in this repository to avoid further packages. `pnpm audit --prod`: 0 vulnerabilities (2026-11-26).
 

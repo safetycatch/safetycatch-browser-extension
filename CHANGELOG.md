@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-17
+
+### Changed
+
+- Built with detection engine 0.1.36 (`engine.lock.json` pins commit `1f65daf`). What changes in the extension: a code-relay lure ("enter this code in WhatsApp", "the code your bank sent") on a page anyone can publish under a brand's domain (Google Sites, Google Forms, SharePoint, a shared ChatGPT chat) now gets its warning, as on any other site; a fake installer is no longer "official" because the download started from a google.com search or redirect page, a bare google.com referrer or a `sites.google.com` page (the maker's own download page handing the file to a mirror still counts); a copied command whose eleventh address is a foreign download after ten listed installers is no longer "official installer"; a page that hides its command line under 40 filler lines is checked; a warning page capped at high reports a high-band score.
+
 ## [0.16.0] - 2026-12-17
 
 Fixes from the round-5 review of the extension (EXT-F1 to F11), an engine pinned by commit, and checks that keep the documentation honest. Still built with detection engine 0.1.35.
