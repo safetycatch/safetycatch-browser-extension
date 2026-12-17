@@ -771,7 +771,9 @@ export function createCore(deps: CoreDeps) {
       case 'import-settings': {
         const result = importSettings(req.json, deps.now());
         if (!result.ok) return result;
-        await saveSettings(cleanAllowlist(result.settings));
+        // 0.16.0: an imported file cannot change what a browser policy fixes, as with set-settings.
+        const { locked } = await getEffective();
+        await saveSettings(cleanAllowlist(keepLocked(result.settings, await getStored(), locked)));
         return { ok: true };
       }
       case 'download-info':
@@ -858,6 +860,17 @@ export function createCore(deps: CoreDeps) {
     return { ok: true, ops: done.ops };
   }
 
+  /**
+   * The download prompt was closed without a choice (0.16.0). A paused download gets the prompt's own default,
+   * cancel, so it does not stay paused with no way back. A file that had already finished is left as it is:
+   * deleting it without a choice would destroy the person's file.
+   */
+  async function downloadPromptClosed(id: number): Promise<{ ok: boolean; ops: DownloadOp[] }> {
+    const p = (await loadPending())[String(id)];
+    if (!p || p.decided || p.finished) return { ok: false, ops: [] };
+    return downloadChoice(id, 'cancel');
+  }
+
   async function pendingCount(): Promise<number> {
     return Object.values(await loadPending()).filter((p) => !p.decided).length;
   }
@@ -881,6 +894,7 @@ export function createCore(deps: CoreDeps) {
     navRemoved: (tabId: number) => updateNav((s) => nav.tabRemoved(s, tabId)),
     downloadSeen,
     downloadFinished,
+    downloadPromptClosed,
     pendingCount,
     /** Resolves when every queued storage write has finished (tests use this). */
     idle: (): Promise<void> => Promise.all([disk.idle(), memory.idle()]).then(() => undefined),

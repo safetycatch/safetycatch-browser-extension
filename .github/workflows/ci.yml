@@ -24,9 +24,20 @@ jobs:
         with:
           path: safetycatch-browser-extension
           persist-credentials: false
+      - name: Read the pinned engine commit
+        id: engine
+        working-directory: safetycatch-browser-extension
+        run: |
+          commit="$(jq -r .commit engine.lock.json)"
+          if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "engine.lock.json has no valid commit" >&2
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository_owner }}/safetycatch-engine
+          ref: ${{ steps.engine.outputs.commit }}
           path: safetycatch-engine
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -59,9 +70,20 @@ jobs:
         with:
           path: safetycatch-browser-extension
           persist-credentials: false
+      - name: Read the pinned engine commit
+        id: engine
+        working-directory: safetycatch-browser-extension
+        run: |
+          commit="$(jq -r .commit engine.lock.json)"
+          if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "engine.lock.json has no valid commit" >&2
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository_owner }}/safetycatch-engine
+          ref: ${{ steps.engine.outputs.commit }}
           path: safetycatch-engine
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

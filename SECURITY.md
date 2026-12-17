@@ -24,8 +24,8 @@ We aim to acknowledge reports within 5 working days and to agree a disclosure da
 
 | Version | Supported |
 |---|---|
-| 0.1.x | yes |
-| < 0.1 | no |
+| 0.16.x | yes |
+| < 0.16 | no |
 
 Only the latest 0.x release receives fixes until 1.0.
 

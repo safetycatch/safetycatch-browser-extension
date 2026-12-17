@@ -19,7 +19,7 @@
 
 import { HOLD_MS, holdComplete, holdStart, phraseMatches, type HoldState } from '../shared/friction.ts';
 import type { RiskLevel } from '../shared/levels.ts';
-import type { ButtonId, ModelButton, WarningModel } from '../shared/model.ts';
+import { safeDefaultButton, type ButtonId, type ModelButton, type WarningModel } from '../shared/model.ts';
 
 export interface ModalHandle {
   /** Paste warnings: show whether the clipboard could be cleared. */
@@ -436,6 +436,8 @@ export function createUi(w: Window, doc: Document): Ui {
   };
 
   const showModal = (model: WarningModel, onButton: (id: ButtonId, handle: ModalHandle) => void, cleared?: boolean): ModalHandle => {
+    // A warning that is replaced gets its safe answer (cancel, keep, leave), so nothing that waits on it hangs (0.16.0).
+    const replaced = modal;
     closeModal();
     ensureHost();
     const veil = el('div', `veil ${model.layout === 'dialog' ? 'dialog' : 'page'}`);
@@ -561,6 +563,16 @@ export function createUi(w: Window, doc: Document): Ui {
         state.io.observe(state.holdButton);
       } catch {
         state.visible = undefined;
+      }
+    }
+    if (replaced) {
+      const id = safeDefaultButton(replaced.model);
+      if (id !== null) {
+        try {
+          replaced.onButton(id);
+        } catch {
+          // the old warning's own handler failed: the new warning is already shown
+        }
       }
     }
     return handle;

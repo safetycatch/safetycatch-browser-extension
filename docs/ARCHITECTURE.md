@@ -4,11 +4,11 @@
 
 | File in the build | Runs in | Size (minified) | Job |
 |---|---|---|---|
-| `content-main.js` | every frame, the page's own JavaScript world, `document_start` | 5 KB | Hooks the ways a page can write to the clipboard and forwards the text. No analysis, no UI |
-| `content.js` | top frame only, isolated world, `document_start` | 40 KB | Pre-filters, copy / paste / password-box watchers, sign-in, device-code and platform checks, the warning UI |
-| `content-frame.js` | every frame, isolated world, `document_start` | 21 KB | The same copy, paste and AI-paste guards for sub-frames, without the warning UI: a sub-frame's warning is shown by the top frame (through the service worker), which also returns the button pressed. Stays idle in the top frame. Same source as `content.js` (`src/content/isolated.ts`), built with `__TOP_FRAME__` false |
-| `background.js` | service worker (Chrome, Edge) or event page (Firefox) | 529 KB | The detection engine, decisions, warning wording, settings, navigation chain, downloads |
-| `popup.js`, `options.js`, `download.js` | extension pages | 4 to 15 KB | Popup, options, download prompt |
+| `content-main.js` | every frame, the page's own JavaScript world, `document_start` | 7.5 KB | Hooks the ways a page can write to the clipboard and forwards the text. No analysis, no UI |
+| `content.js` | top frame only, isolated world, `document_start` | 73 KB | Pre-filters, copy / paste / password-box watchers, sign-in, device-code and platform checks, the warning UI |
+| `content-frame.js` | every frame, isolated world, `document_start` | 33.5 KB | The same copy, paste and AI-paste guards for sub-frames, without the warning UI: a sub-frame's warning is shown by the top frame (through the service worker), which also returns the button pressed. Stays idle in the top frame. Same source as `content.js` (`src/content/isolated.ts`), built with `__TOP_FRAME__` false |
+| `background.js` | service worker (Chrome, Edge) or event page (Firefox) | 1.1 MB | The detection engine, decisions, warning wording, settings, navigation chain, downloads |
+| `popup.js`, `options.js`, `download.js`, `welcome.js` | extension pages | 1.5 to 18 KB | Popup, options, download prompt |
 
 Source layout:
 
@@ -28,7 +28,7 @@ test/             unit tests, the fake window for hook tests, harmless test page
 The engine with its Public Suffix List data is about 450 KB of JavaScript. Three options were considered:
 
 1. **Engine in every page.** Simple, synchronous verdicts. But every frame of every page would parse and hold the engine. Rejected: the per-page cost is paid thousands of times a day for a check that is needed a few times a week.
-2. **Engine in the service worker; content scripts ask after a cheap local pre-filter.** Chosen. Pages get 42 KB. The engine is loaded once, when first needed.
+2. **Engine in the service worker; content scripts ask after a cheap local pre-filter.** Chosen. A sub-frame gets 41 KB of script (content-main and content-frame), the top frame 114 KB (0.16.0 build; the budgets in `scripts/build.ts` keep it there). The engine is loaded once, when first needed.
 3. **Engine in an offscreen document.** Needs the extra `offscreen` permission and buys nothing over option 2.
 
 Consequences of the choice:
@@ -104,4 +104,4 @@ All wording is produced in the service worker (`background/models.ts`) from engi
 | Site access | granted at install | optional: the person grants it in about:addons |
 | Download file name | `downloads.onDeterminingFilename` and `onChanged` | `onCreated` / `onChanged` |
 | "Is something covering this button" check | uses the visibility mode of IntersectionObserver | not available; the check is skipped |
-| Status | 39 real-browser checks pass in Chrome 157 and Edge 158 | built and reviewed, not yet run |
+| Status | real-browser smoke test passes in Chrome 158 (run group by group; Edge last run for 0.8.0) | built and reviewed, not yet run |

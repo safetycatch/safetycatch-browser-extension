@@ -14,6 +14,7 @@ import { ICON_SIZES, iconPng } from './icons.ts';
 import { localeFolders, messagesJson } from './locales.ts';
 import { buildManifest, MANAGED_SCHEMA_FILE, managedSchema, TARGETS, type Target } from './manifest.ts';
 import { engineTablesSource, TABLES_FILE } from './engine-tables.ts';
+import { bundleProblems } from './hygiene.ts';
 import { createZip, type ZipEntry } from './zip.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -84,6 +85,8 @@ async function buildTarget(target: Target): Promise<Array<[string, number]>> {
     const size = statSync(join(out, file)).size;
     sizes.push([file, size]);
     if (size > limit) throw new Error(`${target}/${file} is ${size} bytes, over its budget of ${limit}. Did the engine get bundled into a page script?`);
+    const problems = bundleProblems(readFileSync(join(out, file), 'utf8'));
+    if (problems.length > 0) throw new Error(`${target}/${file} contains ${problems.join(', ')}`);
   }
 
   const entries: ZipEntry[] = walk(out).map((path) => ({ name: relative(out, path).split('\\').join('/'), data: readFileSync(path) }));

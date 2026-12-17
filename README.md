@@ -5,8 +5,8 @@ A browser extension (Chrome and Edge first, Firefox build included) that guards 
 Blocklists miss new scam sites because attackers change addresses every few hours. The step they need from you does not change. SafetyCatch watches for that step, on your device, and explains in plain language what happened, why it is risky and what to do next.
 
 - **Who it is for:** anyone who uses a browser, including people who are not technical.
-- **Status:** 0.15.0, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 158 and Edge 158 (100 automated checks in Chrome 158 for 0.15.0; Edge was last run for 0.8.0); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
-- Part of the SafetyCatch suite; detection comes from the shared [safetycatch-engine](../safetycatch-engine/).
+- **Status:** 0.16.0, test version, not yet published to any store. A ready-made download is on the [releases page](https://github.com/safetycatch/safetycatch-browser-extension/releases/latest). Tested in real Chrome 158 and Edge 158 (automated checks in Chrome 158, run group by group for 0.16.0; Edge was last run for 0.8.0); the Firefox build is produced and reviewed but has not yet been run in a real Firefox (see [Limitations](#limitations)).
+- Part of the SafetyCatch suite; detection comes from the shared [safetycatch-engine](https://github.com/safetycatch/safetycatch-engine).
 
 > "SafetyCatch" is a working name.
 
@@ -124,21 +124,21 @@ Not requested: `tabs`, `scripting`, `notifications`, `clipboardRead`, `history`,
 ```
  every page, every frame                        once per browser
 ┌──────────────────────────────┐  messages   ┌─────────────────────────────┐
-│ content-main.js  (5 KB)      │             │ background.js (service      │
-│   page world: clipboard hooks│             │ worker, 529 KB)             │
+│ content-main.js  (8 KB)      │             │ background.js (service      │
+│   page world: clipboard hooks│             │ worker, 1.1 MB)             │
 │        │ private channel     │   only when │   safetycatch-engine        │
-│ top frame: content.js (40 KB)│──a cheap───▶│   decisions, wording,       │
+│ top frame: content.js (73 KB)│──a cheap───▶│   decisions, wording,       │
 │   pre-filters, copy/paste/   │  pre-filter │   settings, navigation      │
 │   password watchers, warning │   says so   │   chain, downloads          │
 │   UI in a closed shadow root │◀────────────│                             │
 │ sub-frames: content-frame.js │  verdict +  │                             │
-│   (21 KB) same guards, no UI;│  warning    │                             │
+│   (34 KB) same guards, no UI;│  warning    │                             │
 │   warnings shown by the top  │  text       │                             │
 └──────────────────────────────┘             └─────────────────────────────┘
 ```
 
 - **The engine runs in the service worker, not in pages.** Pages get two small scripts. They watch for the few risky actions and run cheap local pre-filters; only a hit is sent to the service worker. On an ordinary page no message is sent at all. Inside the worker the slowest engine step (reading a page's instructions, which costs a second or more the first time after the worker wakes) is skipped whenever it could not change the outcome.
-- **Measured cost.** On a local page with 1,500 paragraphs and 3 iframes (four frames in all), headless Chrome 157, median of 15 loads with and without the extension: **+3.4 to +3.8 ms at `DOMContentLoaded` and +6.7 to +6.8 ms at `load`** (before sub-frames got their own smaller script: +4.9 and +17.7 ms on the same day). Sub-frames, often many on pages with ads or embedded widgets, now get a 21 KB script instead of 38 KB. Details and method: [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Reproduce with `pnpm run smoke -- --perf`.
+- **Measured cost.** On a local page with 1,500 paragraphs and 3 iframes (four frames in all), headless Chrome 157, median of 15 loads with and without the extension: **+3.4 to +3.8 ms at `DOMContentLoaded` and +6.7 to +6.8 ms at `load`** (before sub-frames got their own smaller script: +4.9 and +17.7 ms on the same day). Sub-frames, often many on pages with ads or embedded widgets, get a smaller script than the top frame (34 KB against 73 KB in 0.16.0; it was 21 KB against 38 KB when this was measured). Details and method: [docs/PERFORMANCE.md](docs/PERFORMANCE.md). Reproduce with `pnpm run smoke -- --perf`.
 - **Fail safe.** If the service worker is asleep it is woken by the message. If it cannot answer in time (still starting, crashed, extension being updated, machine out of memory), the content script shows a neutral "could not check" state, never "safe"; a copied text that looks like a download-and-run command is still neutralised using a small local check. (This path was seen working in the real-browser test when the test machine ran out of memory: the copy was cleared and the warning read "Not checked".)
 - **Hostile pages.** Hooks are installed before any page script and use only private references taken at start-up; warnings live in a closed shadow root; synthetic clicks are ignored; the clipboard is neutralised before the warning is drawn, so a page that manages to hide the warning gains nothing. See [THREAT_MODEL.md](THREAT_MODEL.md).
 
@@ -181,7 +181,7 @@ Be clear about what this does **not** do.
 
 | Package | Version | License | Why |
 |---|---|---|---|
-| [safetycatch-engine](../safetycatch-engine/) | 0.1.33 (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.4 (MIT) with Public Suffix List data (MPL-2.0) |
+| [safetycatch-engine](https://github.com/safetycatch/safetycatch-engine) | 0.1.35, pinned in `engine.lock.json` (`link:../safetycatch-engine`) | Apache-2.0, rules CC-BY-4.0 | All detection. Bundled into `background.js` only. Brings `tldts` 7.6.4 (MIT) with Public Suffix List data (MPL-2.0) |
 
 No other runtime dependency. Development only: `typescript` 7.0.2, `esbuild` 0.28.2, `@types/node` 24.19.4. The zip writer, icon generator, DevTools-protocol client, WebExtension type declarations and test shim are written in this repository to avoid further packages. `pnpm audit --prod`: 0 vulnerabilities (2026-11-26).
 

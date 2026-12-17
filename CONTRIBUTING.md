@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping. This extension runs inside every page its users visit, so changes are reviewed with security and privacy first. Please read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [THREAT_MODEL.md](THREAT_MODEL.md) before a larger change, and the suite-wide rules in `../docs/CONVENTIONS.md`.
+Thank you for helping. This extension runs inside every page its users visit, so changes are reviewed with security and privacy first. Please read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [THREAT_MODEL.md](THREAT_MODEL.md) before a larger change, the short rules for coding agents and people in [AGENTS.md](AGENTS.md), and the suite-wide conventions in the [suite repository](https://github.com/safetycatch/safetycatch) (`docs/`).
 
 ## Set up
 

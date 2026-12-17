@@ -16,7 +16,6 @@
  * a neutral "could not check" state and never reports "safe".
  */
 
-import { findTrust } from '../shared/allowlist.ts';
 import type { UpMessage } from '../shared/channel.ts';
 import { copyCandidates, newCopyContext, type CopyContext } from '../shared/copytrack.ts';
 import { decidePaste, type LoginUi, type PasteAction, type PasteSource } from '../shared/decisions.ts';
@@ -33,8 +32,8 @@ import { findHiddenPrompt, mayHaveHiddenPrompt } from '../shared/hidden-prompt.t
 import { hasPushLure } from '../shared/push-lure.ts';
 import { findSignInCodeLink, isLoopbackHost } from '../shared/signin-code.ts';
 import { LIMITS, type AuthReply, type ClipboardReply, type CodeRelayReply, type ContentRequest, type HandoutReply, type HiddenPromptReply, type LoginReply, type PageReply, type PushReply, type SecretsReply, type SupportReply, type CodePasteReply, type WindowReply } from '../shared/protocol.ts';
-import { DEFAULT_AI_SITES, sanitizeSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
-import { matchesSite } from '../shared/sites.ts';
+import { aiPasteActive, createRateLimiter, familyLines } from '../shared/content-gates.ts';
+import { effectiveSettings, SETTINGS_KEY, type Settings } from '../shared/settings.ts';
 import { clip, displaySample } from '../shared/text.ts';
 import { createIsoChannel } from './channel-iso.ts';
 import { collectRoots, deepActive, parentAcross, rootText, shadowOf } from './deep.ts';
@@ -152,6 +151,7 @@ function localModel(kind: 'paste-block' | 'unchecked' | 'ai-unchecked', text = '
     brand,
     sections: [],
     ruleIds: [],
+    ...familyFields(),
   };
   if (kind === 'unchecked') {
     return { ...base, kind, layout: 'banner', module: 'pasteGuard', title: local('unchecked_title'), lead: [local('unchecked_text')], buttons: [{ id: 'ok', label: local('btn_got_it'), style: 'primary' }] };
@@ -270,7 +270,8 @@ let selfCopy: string | null = null;
 /** Texts the person deliberately put back; the page may copy them again without a new warning. */
 const approved = new Set<string>();
 const recent = new Map<string, { at: number; outcome: Promise<Outcome> }>();
-const stamps: number[] = [];
+/** At most 30 checks a minute go to the service worker from one frame. */
+const takeCheck = createRateLimiter(30, 60_000);
 let tampered = false;
 let lastBackstop = 0;
 let blockOpen: { text: string; handle: ModalHandle } | null = null;
@@ -399,21 +400,25 @@ function fit(text: string): string {
 }
 
 function underRateLimit(): boolean {
-  const now = Date.now();
-  while (stamps.length > 0 && now - (stamps[0] as number) > 60_000) stamps.shift();
-  if (stamps.length >= 30) return false;
-  stamps.push(now);
-  return true;
+  return takeCheck(Date.now());
 }
 
 async function evaluate(text: string, source: PasteSource, evaded = false): Promise<Outcome> {
   let reply: ClipboardReply | null = null;
-  if (underRateLimit()) reply = await ask<ClipboardReply>({ type: 'check-clipboard', text: fit(text), pageText: pageText(LIMITS.pageText), source, tampered: tampered || evaded }, COPY_TIMEOUT_MS);
+  const inBudget = underRateLimit();
+  if (inBudget) reply = await ask<ClipboardReply>({ type: 'check-clipboard', text: fit(text), pageText: pageText(LIMITS.pageText), source, tampered: tampered || evaded }, COPY_TIMEOUT_MS);
   if (reply && (reply.action === 'allow' || reply.action === 'notice' || reply.action === 'block' || reply.action === 'unchecked')) {
     return { action: reply.action, model: parseModel(reply.model), note: typeof reply.note === 'string' && reply.note ? reply.note : local('clipboard_note'), shownInTop: reply.shownInTop === true };
   }
   // Could not check. Decide locally and never call it safe.
-  const action = decidePaste({ command: 'unknown', page: 'unknown', source, runnable: looksRunnable(text), tampered: tampered || evaded });
+  const budgetSpent = !inBudget && text !== '';
+  const action = decidePaste({ command: 'unknown', page: 'unknown', source, runnable: looksRunnable(text), tampered: tampered || evaded, budgetSpent });
+  if (budgetSpent && action === 'block') {
+    // The page spent the check budget: refuse the write without touching the clipboard, and say once in a while that it was not checked.
+    const notice = localModel('unchecked');
+    if (notice) showNotice(notice);
+    return { action, model: null, note: '', shownInTop: false };
+  }
   const model = action === 'block' ? localModel('paste-block', text) : action === 'unchecked' ? localModel('unchecked') : null;
   return { action, model, note: local('clipboard_note'), shownInTop: false };
 }
@@ -421,6 +426,7 @@ async function evaluate(text: string, source: PasteSource, evaded = false): Prom
 /** Check text that a page put (or wants to put) on the clipboard, and act on the result. */
 async function guardWrite(text: string, source: PasteSource): Promise<PasteAction> {
   if (!stillAlive() || approved.has(text)) return 'allow';
+  loadSettings(); // family strict mode for warnings built here
   const key = `${source}\n${text}`;
   const now = Date.now();
   for (const [k, old] of recent) if (now - old.at > 5000) recent.delete(k); // copied text is not kept longer than needed
@@ -646,13 +652,27 @@ const ownEvents = new WeakSet<Event>();
 function loadSettings(): void {
   if (settingsAsked || !stillAlive()) return;
   settingsAsked = true;
+  // The settings in force: the person's own with a browser policy on top, as the service worker uses them.
+  const readManaged = (): Promise<unknown> => (chrome.storage.managed ? chrome.storage.managed.get(null).catch(() => undefined) : Promise.resolve(undefined));
+  let storedRaw: unknown;
+  let managedRaw: unknown;
   try {
-    chrome.storage.local.get(SETTINGS_KEY).then(
-      (stored) => {
-        settings = sanitizeSettings(stored[SETTINGS_KEY], Date.now());
+    Promise.all([chrome.storage.local.get(SETTINGS_KEY), readManaged()]).then(
+      ([stored, managed]) => {
+        storedRaw = stored[SETTINGS_KEY];
+        managedRaw = managed;
+        settings = effectiveSettings(storedRaw, managedRaw, Date.now());
         chrome.storage.onChanged.addListener((changes, area) => {
           const change = changes[SETTINGS_KEY];
-          if (area === 'local' && change) settings = sanitizeSettings(change.newValue, Date.now());
+          if (area === 'local' && change) {
+            storedRaw = change.newValue;
+            settings = effectiveSettings(storedRaw, managedRaw, Date.now());
+          } else if (area === 'managed') {
+            void readManaged().then((m) => {
+              managedRaw = m;
+              settings = effectiveSettings(storedRaw, managedRaw, Date.now());
+            });
+          }
         });
       },
       () => {
@@ -662,6 +682,11 @@ function loadSettings(): void {
   } catch {
     settingsAsked = false;
   }
+}
+
+/** Family safety for the warnings built here when the service worker does not answer (0.16.0: strict mode holds there too). */
+function familyFields(): Pick<WarningModel, 'ask' | 'strict'> {
+  return familyLines(settings, local);
 }
 
 function topHost(): string {
@@ -677,9 +702,7 @@ function topHost(): string {
 }
 
 function aiActive(): boolean {
-  const s = settings;
-  if (!s) return matchesSite(location.hostname, location.pathname, DEFAULT_AI_SITES);
-  return s.modules.aiPaste && matchesSite(location.hostname, location.pathname, s.aiSites) && !findTrust(topHost(), s.allowlist, Date.now(), 'aiPaste');
+  return aiPasteActive(settings, location.hostname, location.pathname, topHost(), Date.now());
 }
 
 // ---------------------------------------------------------------- sign-in address with a code ("ConsentFix"), every frame
@@ -700,6 +723,7 @@ function localCodeModel(): WarningModel | null {
     title,
     lead: [local('codepaste_lead', { site: topHost() }), local('codepaste_never')],
     sections: [],
+    ...familyFields(),
     buttons: [
       { id: 'cancel', label: local('codepaste_cancel'), style: 'primary' },
       { id: 'anyway', label: local('codepaste_anyway'), style: 'hold' },

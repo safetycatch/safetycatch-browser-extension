@@ -48,11 +48,6 @@ export function downloadName(filename: unknown, url: unknown): string {
   return baseName(filename) || nameFromUrl(url);
 }
 
-/** True when the name carries a file extension, so it is worth judging already. */
-export function hasExtension(name: string): boolean {
-  return /\.[^.\s\\/]{1,12}$/.test(name.trim());
-}
-
 export type DownloadChoice = 'resume' | 'cancel' | 'delete' | 'keep';
 export type DownloadOp = 'resume' | 'cancel' | 'removeFile' | 'erase';
 

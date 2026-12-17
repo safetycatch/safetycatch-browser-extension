@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { ICON_SIZES, iconPng } from '../scripts/icons.ts';
 import { buildManifest, EXTENSION_CSP, FIREFOX_ID, HOST_PERMISSIONS, OPTIONAL_PERMISSIONS, PERMISSIONS, TARGETS } from '../scripts/manifest.ts';
+import { bundleProblems } from '../scripts/hygiene.ts';
 import { crc32, createZip, readZip } from '../scripts/zip.ts';
 
 const text = (s: string): Uint8Array => new TextEncoder().encode(s);
@@ -154,5 +155,27 @@ test('source hygiene: the extension pages load only packaged scripts and styles'
     assert.equal(/<script(?![^>]*\ssrc=)/.test(html), false, `${page} has an inline script`);
     assert.equal(/style\s*=/.test(html), false, `${page} has an inline style`);
     for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) assert.equal(/^[a-z]+:/i.test(m[1] as string), false, `${page} references ${m[1]}`);
+  }
+});
+
+test('bundle hygiene (EXT-F11): the build refuses banned APIs in the shipped bundles, engine included', () => {
+  const eva = ['ev', 'al('].join('');
+  assert.deepEqual(bundleProblems('const a=1;fetch(chrome.runtime.getURL(`_locales/en/messages.json`))'), []);
+  assert.deepEqual(bundleProblems(`x=${eva}"1"`), ['eval(']);
+  assert.deepEqual(bundleProblems('new WebSocket("wss://example.test")'), ['WebSocket(']);
+  assert.deepEqual(bundleProblems('fetch("https://example.test/x")'), ['fetch( of something other than a packaged file (1)']);
+  assert.deepEqual(bundleProblems('a.innerHTML=b'), ['innerHTML']);
+  const build = readFileSync(new URL('../scripts/build.ts', import.meta.url), 'utf8');
+  assert.match(build, /bundleProblems\(readFileSync\(join\(out, file\)/, 'every budgeted script is checked when it is built');
+  // When a build is present (locally after `pnpm run build`), check it as shipped.
+  for (const target of ['chrome', 'firefox']) {
+    const dir = new URL(`../dist/${target}/`, import.meta.url);
+    let names: string[] = [];
+    try {
+      names = readdirSync(dir).filter((n) => n.endsWith('.js'));
+    } catch {
+      continue;
+    }
+    for (const n of names) assert.deepEqual(bundleProblems(readFileSync(new URL(n, dir), 'utf8')), [], `${target}/${n}`);
   }
 });

@@ -25,9 +25,20 @@ jobs:
         with:
           path: safetycatch-browser-extension
           persist-credentials: false
+      - name: Read the pinned engine commit
+        id: engine
+        working-directory: safetycatch-browser-extension
+        run: |
+          commit="$(jq -r .commit engine.lock.json)"
+          if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "engine.lock.json has no valid commit" >&2
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository_owner }}/safetycatch-engine
+          ref: ${{ steps.engine.outputs.commit }}
           path: safetycatch-engine
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -54,6 +65,7 @@ jobs:
       - name: Check and build the extension
         working-directory: safetycatch-browser-extension
         run: |
+          node scripts/engine-lock.ts
           pnpm install --frozen-lockfile
           pnpm audit --prod
           pnpm run check
@@ -66,6 +78,7 @@ jobs:
           sha256sum *.zip > SHA256SUMS.txt
           engine="$(node -p "require('../../safetycatch-engine/package.json').version")"
           engine_commit="$(git -C ../../safetycatch-engine rev-parse --short HEAD)"
+          # engine.lock.json pins this commit; scripts/engine-lock.ts refused any other before the build.
           {
             echo "Test version. Not in the browser stores yet, so there are no automatic updates."
             echo
@@ -73,7 +86,7 @@ jobs:
             echo
             echo "What changed: [CHANGELOG](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md)."
             echo
-            echo "Built by GitHub Actions from commit ${GITHUB_SHA} with detection engine ${engine} (${engine_commit}). SHA-256:"
+            echo "Built by GitHub Actions from commit ${GITHUB_SHA} with detection engine ${engine} (${engine_commit}, pinned in engine.lock.json). SHA-256:"
             echo
             echo '```'
             cat SHA256SUMS.txt

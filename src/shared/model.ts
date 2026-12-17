@@ -68,6 +68,17 @@ const strList = (v: unknown, maxItems: number, max: number): string[] =>
  * Validate and cap a model that arrived in a message. Returns null when it is
  * not a model at all. Defence in depth: the sender is our own service worker.
  */
+/**
+ * The answer a warning gets when it is closed without a choice (another warning replaced it): its first
+ * primary button, else its first plain button. Never a hold ("continue anyway") button.
+ */
+export function safeDefaultButton(model: Pick<WarningModel, 'buttons'>): ButtonId | null {
+  const primary = model.buttons.find((b) => b.style === 'primary');
+  if (primary) return primary.id;
+  const plain = model.buttons.find((b) => b.style !== 'hold');
+  return plain ? plain.id : null;
+}
+
 export function parseModel(raw: unknown): WarningModel | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;

@@ -1,6 +1,6 @@
 {
   "name": "safetycatch-browser-extension",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Browser extension (Chrome, Edge, Firefox) that guards the risky step an attack needs: pasting a hidden command, entering a device code, approving an OAuth app, signing in on a look-alike page, pasting secrets into an AI chat, or opening a risky download.",
   "license": "Apache-2.0",
   "author": "The SafetyCatch Authors",
@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
     "build": "node scripts/build.ts",
-    "check": "node --run typecheck && node --run test && node --run build",
+    "check": "node --run typecheck && node --run test && node --run build && node --run check:docs",
+    "check:docs": "node scripts/check-docs.ts",
     "smoke": "node scripts/smoke.ts",
     "serve": "node scripts/serve-pages.ts",
     "knip": "node scripts/knip.ts"

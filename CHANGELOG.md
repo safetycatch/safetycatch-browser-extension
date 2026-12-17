@@ -4,6 +4,45 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-17
+
+Fixes from the round-5 review of the extension (EXT-F1 to F11), an engine pinned by commit, and checks that keep the documentation honest. Still built with detection engine 0.1.35.
+
+### Fixed
+
+- **Spending the check budget no longer lets text through unchecked (EXT-F1).** A frame sends at most 30 clipboard checks a minute to the service worker. A page could spend them with command-shaped writes; after that its writes were judged only by the narrow local "fetch or hide" check, and anything else reached the clipboard with at most a "could not check" notice. Now, once the budget is spent, every further command-shaped write from the page (and every copy the page rewrote) is refused without touching the clipboard, with the rate-limited "could not check" notice. The person's own copies are not affected.
+- **A browser policy and family strict mode now hold in the content script (EXT-F2, F7).** The content script read only the person's stored settings, which never contain policy values, so a policy that switched the AI-chat paste guard on was ignored when the person had switched it off, and the warnings the content script builds itself (when the service worker does not answer) ignored strict mode and still offered "paste anyway" or "restore". The content script now uses the settings in force, the stored settings with the policy on top (`effectiveSettings`), and those warnings carry the helper's name and the strict-mode note.
+- **Importing a settings file cannot change what a policy fixes (EXT-F2).** Import now keeps the locked fields, as saving from the options page already did.
+- **A full-page warning that replaces another one gives the old one its safe answer (EXT-F4).** The old warning's handler gets its primary button (cancel, keep, leave or OK; never "continue anyway"), so a held paste in a sub-frame, a clipboard-read gate or an ask from a frame no longer waits up to 10 minutes for an answer that cannot come.
+- **Closing the download prompt is no longer a dead end (EXT-F5).** When the prompt window (or tab) is closed without a choice, a paused download gets the prompt's own default, cancel, and the badge is updated. A file that had already finished is left as it is, because deleting it without a choice would destroy the person's file.
+
+### Changed
+
+- **The engine is pinned (EXT-F9).** `engine.lock.json` names the engine version and commit. CI and the release workflow check out exactly that commit, and the release runs `node scripts/engine-lock.ts`, which refuses any other engine. The release notes say the engine was pinned.
+- **The built bundles are checked, not only the source (EXT-F11).** The build now fails when a shipped script (which includes the engine and tldts) contains `eval`, `new Function`, `innerHTML`, `document.write`, a network API, or a `fetch` of anything but a file packaged with the extension (`scripts/hygiene.ts`).
+- **The content script's own decisions have unit tests (EXT-F10).** The rate limiter, the AI-paste gate and the family-safety lines moved into `src/shared/content-gates.ts`, and the safe answer for a replaced warning is `safeDefaultButton` in `src/shared/model.ts`; behaviour is unchanged.
+- **Documentation numbers refreshed (EXT-F3).** Script sizes, the engine version and the smoke-test status in README and docs/ARCHITECTURE.md come from the 0.16.0 build.
+
+### Added
+
+- **AGENTS.md:** the short rules for anyone changing the repository, including AI coding agents.
+- **`pnpm run check:docs`** (part of `pnpm run check`, so CI enforces it): CHANGELOG has a heading for the version in package.json, SECURITY.md names the current release line, and every relative link in the Markdown files stays inside the repository. Two README links that pointed outside the repository now go to the engine's GitHub page.
+
+### Removed
+
+- `hasExtension` in `src/shared/downloads.ts`, which only a test used (EXT-F8).
+
+### Not done
+
+- EXT-F6 (whole-page text read repeatedly) was put on hold by the review: every read is bounded, and no measurement shows a cost.
+- EXT-F12 (the options page has no press-and-hold) was rejected by the review: a web page cannot reach the options page, and THREAT_MODEL.md already says the hold applies in the popup.
+- Firefox is still not run. Chrome's own password autofill fires no event until the person interacts, as noted in 0.15.0.
+
+### Checked
+
+- 395 unit tests (12 new in `test/audit-0.16.test.ts`, 1 in `test/build.test.ts`), typecheck, knip, both builds, `check:docs`.
+- Browser checks in Chrome 158, run group by group: 143 pass in 17 group runs, plus the popup, storage and first-run groups run together with the paste groups (20 pass). Skipped as before: full screen and the new-window copy, which headless Chrome does not grant.
+
 ## [0.15.0] - 2026-12-16
 
 The remaining open items from the round-4 review (research-03) and from 0.14.0 (C4, C7), and the shared design tokens.

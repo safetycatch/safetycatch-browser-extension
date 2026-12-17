@@ -69,7 +69,8 @@ declare namespace chrome {
   }
 
   namespace windows {
-    function create(data: { url: string; type?: 'popup' | 'normal'; width?: number; height?: number; focused?: boolean }): Promise<{ id?: number } | undefined>;
+    function create(data: { url: string; type?: 'popup' | 'normal'; width?: number; height?: number; focused?: boolean }): Promise<{ id?: number; tabs?: Array<{ id?: number }> } | undefined>;
+    const onRemoved: Event<(windowId: number) => void>;
   }
 
   namespace action {

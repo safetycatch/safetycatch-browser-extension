@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { baseName, downloadName, hasExtension, MAX_PENDING, nameFromUrl, opsForChoice, sanitizePending } from '../src/shared/downloads.ts';
+import { baseName, downloadName, MAX_PENDING, nameFromUrl, opsForChoice, sanitizePending } from '../src/shared/downloads.ts';
 import { parseModel, type WarningModel } from '../src/shared/model.ts';
 import { CONTENT_TYPES, isContentType, LIMITS, parseContentRequest, parsePageRequest } from '../src/shared/protocol.ts';
 
@@ -155,8 +155,6 @@ test('downloads: the best known file name', () => {
   assert.equal(downloadName('C:\\dl\\real-name.exe', 'https://files.example/get?id=1'), 'real-name.exe');
   assert.equal(downloadName('', 'https://files.example/setup.msi'), 'setup.msi');
   assert.equal(downloadName('', 'https://files.example/'), '');
-  assert.equal(hasExtension('photo.jpg'), true);
-  assert.equal(hasExtension('download'), false);
 });
 
 test('downloads: only choices that make sense for the state are carried out', () => {

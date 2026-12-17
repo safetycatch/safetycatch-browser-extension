@@ -33,6 +33,11 @@ export interface PasteInput {
   runnable: boolean;
   /** The page replaced our clipboard hooks with pristine browser functions. */
   tampered?: boolean;
+  /**
+   * The frame's check budget (30 a minute) is used up, so this text was not sent to the engine. A page can
+   * spend the budget on purpose with command-shaped writes; what it writes after that is refused (0.16.0).
+   */
+  budgetSpent?: boolean;
 }
 
 export function decidePaste(i: PasteInput): PasteAction {
@@ -40,6 +45,7 @@ export function decidePaste(i: PasteInput): PasteAction {
   const c = i.command;
   const p = i.page;
   if (c === 'unknown') {
+    if (i.budgetSpent === true && i.source !== 'selection') return 'block';
     if (i.runnable) return strict ? 'block' : 'unchecked';
     return strict ? 'unchecked' : 'allow';
   }

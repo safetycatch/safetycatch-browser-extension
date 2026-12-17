@@ -167,6 +167,7 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener((d) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   void core.navRemoved(tabId);
+  void promptClosed(`t${tabId}`).catch(() => undefined);
 });
 
 // ---------------------------------------------------------------- downloads
@@ -200,12 +201,53 @@ async function onDownload(item: chrome.downloads.DownloadItem): Promise<void> {
   await core.downloadFinished(item.id, finished);
   const url = chrome.runtime.getURL(`download.html?id=${item.id}`);
   try {
-    await chrome.windows.create({ url, type: 'popup', width: 580, height: 680, focused: true });
+    const win = await chrome.windows.create({ url, type: 'popup', width: 580, height: 680, focused: true });
+    if (typeof win?.id === 'number') await rememberPrompt(`w${win.id}`, item.id);
   } catch {
-    await chrome.tabs.create({ url }).catch(() => undefined);
+    const tab = await chrome.tabs.create({ url }).catch(() => undefined);
+    if (typeof tab?.id === 'number') await rememberPrompt(`t${tab.id}`, item.id);
   }
   await badge();
 }
+
+// 0.16.0: which prompt window (or tab) belongs to which download, so closing it without a choice is not a dead end.
+const PROMPTS_KEY = 'downloadPrompts';
+
+async function rememberPrompt(key: string, downloadId: number): Promise<void> {
+  const area = chrome.storage.session;
+  if (!area) return;
+  try {
+    const all = ((await area.get(PROMPTS_KEY))[PROMPTS_KEY] ?? {}) as Record<string, number>;
+    const keys = Object.keys(all);
+    if (keys.length >= 50) delete all[keys[0] as string];
+    all[key] = downloadId;
+    await area.set({ [PROMPTS_KEY]: all });
+  } catch {
+    // no session storage: the prompt still works, only closing it stays a dead end
+  }
+}
+
+async function promptClosed(key: string): Promise<void> {
+  const area = chrome.storage.session;
+  if (!area) return;
+  let downloadId: number | undefined;
+  try {
+    const all = ((await area.get(PROMPTS_KEY))[PROMPTS_KEY] ?? {}) as Record<string, number>;
+    downloadId = all[key];
+    if (downloadId === undefined) return;
+    delete all[key];
+    await area.set({ [PROMPTS_KEY]: all });
+  } catch {
+    return;
+  }
+  const r = await core.downloadPromptClosed(downloadId);
+  if (r.ok) await runDownloadOps(downloadId, r.ops);
+  await badge();
+}
+
+chrome.windows.onRemoved?.addListener((windowId) => {
+  void promptClosed(`w${windowId}`).catch(() => undefined);
+});
 
 chrome.downloads.onCreated.addListener((item) => {
   void onDownload(item).catch(() => undefined);

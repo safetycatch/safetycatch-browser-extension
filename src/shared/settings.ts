@@ -153,6 +153,15 @@ export function applyManaged(settings: Settings, policy: ManagedPolicy): { setti
   return { settings: out, locked };
 }
 
+/**
+ * The settings in force, from the raw stored value and the raw browser-policy value. Content scripts use
+ * this so a protection or strict mode fixed by policy holds there too (0.16.0; before, they read only the
+ * person's stored settings, which never contain policy values).
+ */
+export function effectiveSettings(storedRaw: unknown, managedRaw: unknown, now: number): Settings {
+  return applyManaged(sanitizeSettings(storedRaw, now), parseManaged(managedRaw)).settings;
+}
+
 /** Serialise settings for the "Export settings" button. Contains no history and no page data. */
 export function exportSettings(settings: Settings, now: number): string {
   return JSON.stringify({ app: EXPORT_APP, format: SETTINGS_VERSION, exportedAt: new Date(now).toISOString(), settings }, null, 2);
